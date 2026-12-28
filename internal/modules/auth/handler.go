@@ -110,7 +110,7 @@ func (h *Handler) Permission(name string) gin.HandlerFunc {
 
 func (h *Handler) LoginPage(c *gin.Context) {
 	if response.Identity(c) != nil {
-		c.Redirect(http.StatusSeeOther, "/dashboard")
+		c.Redirect(http.StatusSeeOther, "/")
 		return
 	}
 	setup, err := h.Service.NeedsSetup(c.Request.Context())
@@ -143,7 +143,7 @@ func (h *Handler) Login(c *gin.Context) {
 	}
 	h.limits.clear(c.ClientIP())
 	h.cookie(c, token, false)
-	c.Redirect(http.StatusSeeOther, "/dashboard")
+	c.Redirect(http.StatusSeeOther, "/")
 }
 
 func (h *Handler) SetupPage(c *gin.Context) {
@@ -218,5 +218,5 @@ func (h *Handler) SwitchStore(c *gin.Context) {
 		h.Render.ServerError(c, err)
 		return
 	}
-	c.Redirect(http.StatusSeeOther, "/dashboard")
+	c.Redirect(http.StatusSeeOther, "/")
 }

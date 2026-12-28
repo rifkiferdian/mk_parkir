@@ -54,7 +54,8 @@ func (h *Handler) page(c *gin.Context, status int, message string) {
 		return
 	}
 	var shiftID uint64
-	err := h.DB.QueryRowContext(c.Request.Context(), "SELECT id FROM cashier_shifts WHERE store_id=? AND cashier_id=? AND status='open'", actor.Store.ID, actor.User.ID).Scan(&shiftID)
+	var shiftOpened time.Time
+	err := h.DB.QueryRowContext(c.Request.Context(), "SELECT id,opened_at FROM cashier_shifts WHERE store_id=? AND cashier_id=? AND status='open'", actor.Store.ID, actor.User.ID).Scan(&shiftID, &shiftOpened)
 	if errors.Is(err, sql.ErrNoRows) {
 		c.Redirect(303, "/shifts?required=1")
 		return
@@ -87,7 +88,25 @@ func (h *Handler) page(c *gin.Context, status int, message string) {
 		h.Render.ServerError(c, err)
 		return
 	}
-	h.Render.HTML(c, status, "parking-payment", gin.H{"Title": "Pembayaran Parkir", "Rates": rates, "Key": key, "ShiftID": shiftID, "Error": message})
+	var shiftSales int64
+	var shiftTransactions int
+	shiftStarted := ""
+	if actor.CashierMode() {
+		if err = h.DB.QueryRowContext(c.Request.Context(), "SELECT COUNT(*),COALESCE(SUM(amount_rupiah),0) FROM parking_transactions WHERE shift_id=? AND status='paid'", shiftID).Scan(&shiftTransactions, &shiftSales); err != nil {
+			h.Render.ServerError(c, err)
+			return
+		}
+		loc, e := time.LoadLocation(actor.Store.Timezone)
+		if e != nil {
+			loc = time.UTC
+		}
+		shiftStarted = shiftOpened.In(loc).Format("15:04")
+	}
+	title := "Pembayaran Parkir"
+	if actor.CashierMode() {
+		title = "POS Parkir"
+	}
+	h.Render.HTML(c, status, "parking-payment", gin.H{"Title": title, "ShiftStarted": shiftStarted, "ShiftSales": shiftSales, "ShiftTransactions": shiftTransactions, "Rates": rates, "Key": key, "ShiftID": shiftID, "Error": message})
 }
 func (h *Handler) Pay(c *gin.Context) {
 	actor := response.Identity(c)
@@ -214,7 +233,7 @@ func (h *Handler) Receipt(c *gin.Context) {
 	scope := "id=? AND store_id=? AND cashier_id=?"
 	args := []any{c.Param("id"), actor.Store.ID, actor.User.ID}
 	history := strings.HasPrefix(c.Request.URL.Path, "/parking/history/")
-	if history {
+	if history && !actor.CashierMode() {
 		scope = "id=? AND store_id=?"
 		args = args[:2]
 	}

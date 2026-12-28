@@ -38,6 +38,26 @@ func (i *Identity) Can(permission string) bool {
 	return false
 }
 
+// CashierMode follows operational permissions, including custom cashier roles.
+func (i *Identity) CashierMode() bool {
+	if i == nil || i.Superadmin || i.CrossStoreReports || !i.Can("parking.pay") {
+		return false
+	}
+	allowed := map[string]bool{"dashboard.view": true, "parking.view": true, "parking.pay": true, "parking.receipt.print": true, "shifts.view": true, "shifts.manage": true}
+	for permission, granted := range i.Permissions {
+		if granted && !allowed[permission] {
+			return false
+		}
+	}
+	return true
+}
+func (i *Identity) HomePath() string {
+	if i.CashierMode() {
+		return "/parking/new"
+	}
+	return "/dashboard"
+}
+
 type Service struct{ DB *sql.DB }
 
 func (s *Service) Resolve(ctx context.Context, user User, sessionID uint64, active sql.NullInt64) (*Identity, error) {

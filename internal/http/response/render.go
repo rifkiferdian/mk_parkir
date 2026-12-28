@@ -54,8 +54,20 @@ func (r *Renderer) HTML(c *gin.Context, status int, name string, data gin.H) {
 	}
 	if identity := Identity(c); identity != nil {
 		data["Identity"] = identity
+		data["CashierMode"] = identity.CashierMode()
+		data["HomePath"] = identity.HomePath()
+		source := Menus
+		if identity.CashierMode() {
+			source = []Menu{{Label: "POS", Path: "/parking/new", Icon: "fa-square-parking", Permission: "parking.pay"}, {Label: "Shift Saya", Path: "/shifts", Icon: "fa-cash-register", Permission: "shifts.view"}}
+			nav, _ := data["NavPath"].(string)
+			if strings.HasPrefix(nav, "/parking") {
+				data["NavPath"] = "/parking/new"
+			} else if strings.HasPrefix(nav, "/shifts") {
+				data["NavPath"] = "/shifts"
+			}
+		}
 		var menu []Menu
-		for _, item := range Menus {
+		for _, item := range source {
 			if item.Permission == "access.manage" && !identity.Superadmin {
 				continue
 			}

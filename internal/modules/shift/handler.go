@@ -34,7 +34,16 @@ func (h *Handler) Index(c *gin.Context) {
 	if list.Page < list.Pages {
 		next = fmt.Sprintf("/shifts?page=%d", list.Page+1)
 	}
-	h.Render.HTML(c, 200, "shifts", gin.H{"Title": "Shift Kasir", "List": list, "Required": c.Query("required") == "1", "Previous": previous, "Next": next})
+	var active *Shift
+	if actor.CashierMode() && list.ActiveID > 0 {
+		current, e := h.Service.Get(c.Request.Context(), actor, list.ActiveID)
+		if e != nil {
+			h.fail(c, e)
+			return
+		}
+		active = &current
+	}
+	h.Render.HTML(c, 200, "shifts", gin.H{"Title": "Shift Kasir", "ActiveShift": active, "List": list, "Required": c.Query("required") == "1", "Previous": previous, "Next": next})
 }
 func (h *Handler) Detail(c *gin.Context) { h.detail(c, 200, "") }
 func (h *Handler) detail(c *gin.Context, status int, message string) {
@@ -81,6 +90,10 @@ func (h *Handler) Open(c *gin.Context) {
 	id, err := h.Service.Open(c.Request.Context(), response.Identity(c), amount, requestMetadata(c))
 	if err != nil {
 		h.fail(c, err)
+		return
+	}
+	if response.Identity(c).CashierMode() {
+		c.Redirect(303, "/parking/new")
 		return
 	}
 	c.Redirect(303, fmt.Sprintf("/shifts/%d?saved=opened", id))

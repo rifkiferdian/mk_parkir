@@ -1,0 +1,155 @@
+package integration
+
+import (
+	"bytes"
+	"github.com/xuri/excelize/v2"
+	"golang.org/x/crypto/bcrypt"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/url"
+	"strings"
+	"testing"
+)
+
+func TestCashierWorkspaceAndOwnTransactions(t *testing.T) {
+	db := webDatabase(t)
+	exec := func(q string, args ...any) {
+		t.Helper()
+		if _, err := db.Exec(q, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	password := "cashier-test-password"
+	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.MinCost)
+	if err != nil {
+		t.Fatal(err)
+	}
+	exec("INSERT INTO stores(id,code,name,address) VALUES(1,'MK1','Store satu','Alamat'),(2,'MK2','Store dua','Alamat')")
+	exec("INSERT INTO users(id,name,username,password_hash) VALUES(1,'Kasir satu','kasir1',?),(2,'Kasir dua','kasir2',?),(3,'Supervisor','spv',?)", hash, hash, hash)
+	exec("INSERT INTO store_users(id,store_id,user_id) VALUES(1,1,1),(2,1,2),(3,1,3),(4,2,1)")
+	exec("INSERT INTO store_user_roles(store_user_id,role_id) SELECT 1,id FROM roles WHERE name='kasir'")
+	exec("INSERT INTO store_user_roles(store_user_id,role_id) SELECT 2,id FROM roles WHERE name='kasir'")
+	exec("INSERT INTO store_user_roles(store_user_id,role_id) SELECT 3,id FROM roles WHERE name='spv'")
+	exec("INSERT INTO store_user_roles(store_user_id,role_id) SELECT 4,id FROM roles WHERE name='kasir'")
+	exec("INSERT INTO parking_rates(id,store_id,name,amount_rupiah) VALUES(1,1,'Motor',2000),(2,2,'Mobil',3000)")
+	server := testServer(t, db)
+	jar, _ := cookiejar.New(nil)
+	client := &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	request := func(method, path string, values url.Values) (int, http.Header, []byte) {
+		t.Helper()
+		var response *http.Response
+		var err error
+		if method == "POST" {
+			response, err = client.PostForm(server.URL+path, values)
+		} else {
+			response, err = client.Get(server.URL + path)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		body, err := io.ReadAll(response.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return response.StatusCode, response.Header, body
+	}
+	_, _, body := request("GET", "/login", nil)
+	token := csrfPattern.FindSubmatch(body)
+	if len(token) != 2 {
+		t.Fatal("csrf missing")
+	}
+	csrf := string(token[1])
+	status, header, _ := request("POST", "/login", url.Values{"_csrf": {csrf}, "username": {"kasir1"}, "password": {password}})
+	if status != 303 || header.Get("Location") != "/" {
+		t.Fatal("cashier login landing failed")
+	}
+	status, header, _ = request("GET", "/", nil)
+	if status != 303 || header.Get("Location") != "/parking/new" {
+		t.Fatal("cashier home is not POS")
+	}
+	status, header, _ = request("GET", "/parking/new", nil)
+	if status != 303 || header.Get("Location") != "/shifts?required=1" {
+		t.Fatal("cashier must open shift first")
+	}
+	status, _, body = request("GET", "/shifts?required=1", nil)
+	if status != 200 || !bytes.Contains(body, []byte("cashier-app")) || !bytes.Contains(body, []byte("Shift Saya")) || bytes.Contains(body, []byte(`id="sidebar"`)) {
+		t.Fatalf("invalid cashier shift screen: %d %s", status, body)
+	}
+	if bytes.Count(body, []byte(`aria-label="Menu kasir"`)) != 1 || bytes.Contains(body, []byte(`href="/users"`)) || bytes.Contains(body, []byte(`href="/reports"`)) {
+		t.Fatal("cashier menu contains management pages")
+	}
+	csrf = string(csrfPattern.FindSubmatch(body)[1])
+	status, _, _ = request("POST", "/shifts", url.Values{"_csrf": {csrf}, "opening_cash": {"100000"}})
+	if status != 303 {
+		t.Fatal("cashier shift open failed")
+	}
+	exec("INSERT INTO parking_transactions(id,store_id,cashier_id,parking_rate_id,receipt_number,idempotency_key,amount_rupiah,status,paid_at,store_code_snapshot,store_name_snapshot,store_address_snapshot,store_timezone_snapshot,cashier_name_snapshot,parking_rate_name_snapshot,shift_id) VALUES(1,1,1,1,'OWN-RECEIPT','own',2000,'paid',UTC_TIMESTAMP(6),'MK1','Store satu','Alamat','Asia/Jakarta','Kasir satu','Motor',1),(2,1,2,1,'OTHER-RECEIPT','other',2000,'cancelled',UTC_TIMESTAMP(6),'MK1','Store satu','Alamat','Asia/Jakarta','Kasir dua','Motor',NULL)")
+	status, _, body = request("GET", "/parking/new", nil)
+	if status != 200 || !bytes.Contains(body, []byte("POS Parkir")) || !bytes.Contains(body, []byte("cashier-shift-context")) || !bytes.Contains(body, []byte("Rp 2.000")) {
+		t.Fatalf("invalid POS: %d %s", status, body)
+	}
+	status, _, body = request("GET", "/parking", nil)
+	if status != 200 || !bytes.Contains(body, []byte("OWN-RECEIPT")) || bytes.Contains(body, []byte("OTHER-RECEIPT")) {
+		t.Fatal("cashier history leaked other cashier data")
+	}
+	for _, path := range []string{"/parking/2/activity", "/parking/2/refund", "/parking/history/2?preview=1", "/parking/receipts/2"} {
+		status, _, _ = request("GET", path, nil)
+		if status != 404 {
+			t.Fatalf("cashier accessed %s: %d", path, status)
+		}
+	}
+	status, _, body = request("GET", "/parking/1/activity", nil)
+	if status != 200 {
+		t.Fatal("own activity denied")
+	}
+	status, _, body = request("GET", "/parking/export.xlsx", nil)
+	if status != 200 {
+		t.Fatal("own export denied")
+	}
+	book, err := excelize.OpenReader(bytes.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer book.Close()
+	rows, err := book.GetRows("Riwayat 1")
+	if err != nil || len(rows) != 2 || rows[1][1] != "OWN-RECEIPT" {
+		t.Fatalf("cashier export leaked: %+v %v", rows, err)
+	}
+	status, _, _ = request("GET", "/users", nil)
+	if status != 403 {
+		t.Fatal("cashier management access allowed")
+	}
+	status, _, body = request("GET", "/shifts", nil)
+	csrf = string(csrfPattern.FindSubmatch(body)[1])
+	status, header, _ = request("POST", "/store/switch", url.Values{"_csrf": {csrf}, "store_id": {"2"}})
+	if status != 303 || header.Get("Location") != "/" {
+		t.Fatal("store switch does not resolve cashier landing")
+	}
+	status, _, body = request("GET", "/parking", nil)
+	if status != 200 || bytes.Contains(body, []byte("OWN-RECEIPT")) {
+		t.Fatal("cashier store scope incorrect")
+	}
+	status, _, _ = request("GET", "/parking/1/activity", nil)
+	if status != 404 {
+		t.Fatal("previous store receipt accessible after switch")
+	}
+	// A separate SPV session retains the administrative view and store-wide history.
+	jar, _ = cookiejar.New(nil)
+	client.Jar = jar
+	_, _, body = request("GET", "/login", nil)
+	csrf = string(csrfPattern.FindSubmatch(body)[1])
+	status, _, _ = request("POST", "/login", url.Values{"_csrf": {csrf}, "username": {"spv"}, "password": {password}})
+	if status != 303 {
+		t.Fatal("spv login failed")
+	}
+	status, header, _ = request("GET", "/", nil)
+	if status != 303 || header.Get("Location") != "/dashboard" {
+		t.Fatal("spv landing changed")
+	}
+	status, _, body = request("GET", "/parking", nil)
+	if status != 200 || !bytes.Contains(body, []byte(`id="sidebar"`)) || !bytes.Contains(body, []byte("OTHER-RECEIPT")) || strings.Contains(string(body), `class="app-page cashier-app"`) {
+		t.Fatal("supervisor view or scope changed")
+	}
+}

@@ -284,6 +284,7 @@ if (paymentForm) {
 }
 const printReceipt = document.querySelector('[data-print-receipt]');
 if (printReceipt) {
+  if (document.body.classList.contains('cashier-app')) document.querySelector('[data-next-payment]')?.focus();
   printReceipt.addEventListener('click', () => window.print());
   document.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.altKey || event.metaKey) return;

@@ -637,3 +637,126 @@ textarea.store-input { min-height:90px; line-height:1.7; }
 .refund-activity-summary,.shift-refund-warning { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; padding:12px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; font-size:12px; color:#475569; }
 .refund-activity-summary span { font-size:11px; line-height:1.6; }
 .shift-refund-warning { margin-top:12px; margin-bottom:0; background:#fff7ed; border-color:#fed7aa; color:#9a3412; font-size:11px; line-height:1.6; }
+/* Cashier workspace uses the same operations with a focused two-menu layout. */
+@media screen {
+ .cashier-app .app-main { margin-left:0; height:100dvh; min-height:0; overflow:hidden; }
+ .cashier-app .cashier-header { display:flex; justify-content:space-between; align-items:center; gap:20px; flex-shrink:0; min-height:76px; padding:14px 28px; }
+ .cashier-header-main,.cashier-header-account { display:flex; align-items:center; gap:24px; min-width:0; }
+ .cashier-header-main .brand { gap:9px; }
+ .cashier-header-main .brand-symbol { width:34px; height:34px; font-size:21px; border-radius:9px; }
+ .cashier-header-main .brand-word { font-size:22px; }
+ .cashier-navigation { display:flex; align-items:center; gap:5px; padding:4px; border:1px solid #e2e8f0; border-radius:10px; background:#f8fafc; }
+ .cashier-navigation a { display:flex; justify-content:center; align-items:center; gap:9px; min-height:38px; padding:9px 18px; border:1px solid transparent; border-radius:7px; color:#64748b; font-size:13px; font-weight:600; white-space:nowrap; }
+ .cashier-navigation a.active { color:#c2410c; border-color:#fed7aa; background:#fff; }
+ .cashier-navigation a:hover { color:#9a3412; background:#fff7ed; }
+ .cashier-header-account { gap:18px; }
+ .cashier-header-account .store-picker { max-width:280px; }
+ .cashier-header-account .profile-menu { flex-shrink:0; }
+ .cashier-app .page-content { flex:1; min-height:0; max-width:1560px; width:100%; padding:20px 28px; overflow-y:auto; }
+ .cashier-app .page-heading { margin-bottom:16px; gap:14px; }
+ .cashier-app .page-heading h1 { font-size:25px; letter-spacing:-.5px; }
+ .cashier-app .page-heading .eyebrow { display:none; }
+ .cashier-app .page-heading p { margin-top:4px; font-size:12px; line-height:1.6; }
+ .cashier-app .button { min-height:40px; padding:10px 16px; border-radius:8px; font-size:13px; gap:8px; box-shadow:none; }
+ .cashier-app .button-primary:hover { transform:none; }
+ .cashier-app .cashier-footer { flex-shrink:0; display:flex; flex-direction:row; justify-content:space-between; padding:10px 28px; font-size:11px; }
+ .cashier-app .cashier-footer > span:last-child { display:block; }
+ .cashier-shift-context { display:flex; flex-wrap:wrap; align-items:center; gap:12px 22px; padding:12px 16px; margin-bottom:18px; border:1px solid #dbe6de; border-radius:9px; background:#f5fbf7; font-size:12px; color:#475569; }
+ .cashier-shift-indicator { display:flex; align-items:center; gap:7px; color:#166534; font-weight:600; }
+ .cashier-shift-context strong { color:#1e293b; }
+ .cashier-shift-context > a { margin-left:auto; display:flex; gap:8px; align-items:center; color:#166534; font-weight:600; }
+ .cashier-app .payment-layout { grid-template-columns:minmax(0,1fr) minmax(320px,420px); align-items:start; gap:20px; }
+ .cashier-app .payment-tariffs { display:flex; flex-direction:column; }
+ .cashier-app .payment-tariffs .panel-heading { padding:20px 22px 0; }
+ .cashier-app .payment-rate-grid { padding:20px; gap:16px; max-height:calc(100dvh - 360px); min-height:180px; overflow:auto; }
+ .cashier-app .payment-rate-card { min-height:155px; padding:20px; gap:15px; border-radius:11px; background:#fff; }
+ .cashier-app .payment-rate-card strong { font-size:17px; color:#334155; }
+ .cashier-app .payment-rate-card b { font-size:28px; }
+ .cashier-app .payment-rate-top i { font-size:29px; }
+ .cashier-app .payment-rate input:checked + .payment-rate-card { background:#fff7ed; border-color:#ea580c; }
+ .cashier-app .payment-checkout { padding:22px; }
+ .cashier-app .payment-checkout h2 { font-size:17px; }
+ .cashier-app .payment-total { padding:18px 0; }
+ .cashier-app .payment-total strong { font-size:42px; line-height:1.15; }
+ .cashier-app .payment-methods { margin-top:16px; }
+ .cashier-app .payment-methods label { min-height:42px; padding:10px 12px; font-size:13px; }
+ .cashier-app .payment-cash-field { padding:11px 14px; }
+ .cashier-app .payment-cash-field input { font-size:32px; }
+ .cashier-app .payment-change { margin:16px 0; padding:14px 16px; }
+ .cashier-app .payment-change strong { font-size:26px; }
+ .cashier-app .payment-pay { min-height:48px; font-size:14px; }
+ .cashier-app .payment-hint { line-height:1.6; margin-top:10px; }
+ .cashier-shortcuts { display:flex; flex-wrap:wrap; gap:12px 18px; padding:15px 20px; border-top:1px solid #e2e8f0; color:#64748b; font-size:11px; }
+ .cashier-shortcuts span { display:flex; align-items:center; gap:7px; }
+ .cashier-shortcuts kbd { background:#f8fafc; color:#475569; }
+ .cashier-app .report-heading-actions .button-primary { background:#c2410c; color:#fff; }
+ .cashier-app .shift-detail-page { max-width:1260px; }
+ .cashier-app .store-stats { gap:14px; margin-bottom:18px; }
+ .cashier-app .store-stat-card { padding:15px 18px; }
+ .cashier-app .store-stat-card strong { font-size:25px; }
+ .cashier-shift-start { display:flex; align-items:center; gap:16px; padding:18px 20px; margin-bottom:18px; border:1px solid #fed7aa; background:#fffaf5; flex-shrink:0; }
+ .cashier-start-icon { display:grid; place-items:center; width:42px; height:42px; border-radius:10px; background:#ffedd5; color:#c2410c; font-size:20px; flex-shrink:0; }
+ .cashier-shift-start > div:not(.cashier-start-actions) { flex:1; min-width:0; }
+ .cashier-shift-start h2 { font-size:16px; color:#1e293b; margin:0; }
+ .cashier-shift-start p { margin:5px 0 0; color:#64748b; font-size:12px; line-height:1.6; }
+ .cashier-start-actions { display:flex; align-items:center; flex-wrap:wrap; gap:10px; }
+ .cashier-app .page-content,.cashier-app .table-scroll,.cashier-app .payment-rate-grid { scrollbar-width:thin; scrollbar-color:#cbd5e1 transparent; }
+}
+@media screen and (min-width:801px) and (max-height:800px) {
+ .cashier-app .cashier-header { min-height:66px; padding-block:10px; }
+ .cashier-app .page-content { padding-top:16px; padding-bottom:16px; }
+ .cashier-app .page-heading { margin-bottom:12px; }
+ .cashier-shift-context { margin-bottom:14px; padding-block:10px; }
+ .cashier-app .payment-checkout { padding:18px; }
+ .cashier-app .payment-total { padding:14px 0; }
+ .cashier-app .payment-total strong { font-size:36px; }
+ .cashier-app .payment-methods { margin-top:12px; }
+ .cashier-app .payment-cash-field { padding:9px 12px; }
+ .cashier-app .payment-cash-field input { font-size:28px; }
+ .cashier-app .payment-change { margin:12px 0; padding:12px 14px; }
+ .cashier-app .payment-exact { margin-top:8px; }
+ .cashier-app .payment-pay { min-height:42px; }
+ .cashier-app .payment-hint { margin-top:8px; font-size:11px; }
+}
+@media screen and (max-width:1000px) {
+ .cashier-header-main { gap:14px; }
+ .cashier-header-main .brand-word { display:none; }
+ .cashier-navigation a { padding-inline:14px; }
+ .cashier-header-account .store-picker { max-width:240px; }
+}
+@media screen and (max-width:800px) {
+ .cashier-app .cashier-header { flex-wrap:wrap; gap:12px; padding:12px 16px; }
+ .cashier-header-main { width:100%; justify-content:space-between; }
+ .cashier-header-account { width:100%; justify-content:space-between; gap:12px; }
+ .cashier-header-account .store-picker { max-width:calc(100vw - 100px); }
+ .cashier-app .page-content { padding:18px 16px; }
+ .cashier-app .payment-layout { grid-template-columns:1fr; }
+ .cashier-app .payment-rate-grid { max-height:330px; min-height:0; padding:16px; }
+ .cashier-app .payment-rate-card { min-height:135px; padding:15px; }
+ .cashier-app .payment-rate-card b { font-size:24px; }
+ .cashier-app .payment-checkout { padding:18px; }
+ .cashier-shift-context { gap:10px 16px; }
+ .cashier-shift-context > a { margin-left:0; }
+ .cashier-shift-start { flex-wrap:wrap; }
+ .cashier-start-actions { width:100%; justify-content:flex-end; }
+ .cashier-app .page-heading { flex-wrap:wrap; }
+ .cashier-app .cashier-footer { padding:9px 16px; font-size:10px; }
+}
+@media print {
+ .cashier-app .cashier-header,.cashier-app .cashier-footer { display:none !important; }
+}
+@media screen and (min-width:801px) and (max-height:800px) {
+ .cashier-app .page-heading h1 { font-size:23px; }
+ .cashier-app .page-heading p { display:none; }
+ .cashier-app .payment-checkout { padding:16px; }
+ .cashier-app .payment-methods { margin-top:8px; }
+ .cashier-app .payment-methods legend { margin-bottom:6px; font-size:11px; }
+ .cashier-app .payment-methods label { min-height:36px; padding:7px 10px; }
+ .cashier-app .payment-total { flex-direction:row; align-items:center; justify-content:space-between; gap:10px; padding:10px 0; }
+ .cashier-app .payment-total strong { font-size:34px; line-height:1.1; }
+ .cashier-app .payment-cash-label { margin-bottom:8px; font-size:12px; }
+ .cashier-app .payment-cash-field { padding:8px 12px; }
+ .cashier-app .payment-exact { margin-top:4px; min-height:28px; padding:4px 8px; font-size:11px; }
+ .cashier-app .payment-change { margin:10px 0; padding:10px 12px; }
+ .cashier-app .payment-change strong { font-size:24px; line-height:1.2; }
+}

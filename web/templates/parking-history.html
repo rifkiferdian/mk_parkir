@@ -1,6 +1,6 @@
-{{define "parking-history"}}<!doctype html><html lang="id"><head>{{template "head" .}}</head><body class="app-page">
+{{define "parking-history"}}<!doctype html><html lang="id"><head>{{template "head" .}}</head><body class="app-page {{if .CashierMode}}cashier-app{{end}}">
 {{template "sidebar" .}}<div class="app-main">{{template "topbar" .}}<main class="page-content store-page">
-<section class="page-heading"><div><div class="eyebrow muted">TRANSAKSI PARKIR</div><h1>Riwayat Transaksi<span class="heading-dot">.</span></h1><p>Riwayat pembayaran di {{.Identity.Store.Name}}.</p></div>{{if .Identity.Can "parking.pay"}}<a class="button button-primary" href="/parking/new"><i class="fa-solid fa-plus"></i> Pembayaran baru</a>{{end}}</section>
+<section class="page-heading"><div><div class="eyebrow muted">TRANSAKSI PARKIR</div><h1>{{if .CashierMode}}Transaksi Saya{{else}}Riwayat Transaksi{{end}}<span class="heading-dot">.</span></h1><p>{{if .CashierMode}}Pembayaran yang Anda terima di {{.Identity.Store.Name}}.{{else}}Riwayat pembayaran di {{.Identity.Store.Name}}.{{end}}</p></div>{{if .Identity.Can "parking.pay"}}<a class="button button-primary" href="/parking/new"><i class="fa-solid fa-plus"></i> Pembayaran baru</a>{{end}}</section>
 {{if .Cancelled}}<div class="alert alert-success" role="status">Transaksi berhasil dibatalkan.</div>{{end}}
 {{if .RefundSaved}}<div class="alert alert-success" role="status">Pengembalian uang berhasil dicatat.</div>{{end}}
 <section class="store-stats" aria-label="Ringkasan hasil filter">

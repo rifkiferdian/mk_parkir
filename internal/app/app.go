@@ -54,7 +54,7 @@ func Router(db *sql.DB, cfg config.Config) (http.Handler, error) {
 	r.GET("/", func(c *gin.Context) {
 		target := "/login"
 		if response.Identity(c) != nil {
-			target = "/dashboard"
+			target = response.Identity(c).HomePath()
 		}
 		c.Redirect(http.StatusSeeOther, target)
 	})

@@ -75,6 +75,10 @@ func (h *Handler) history(c *gin.Context, export bool) {
 	}
 	where := "store_id=?"
 	args := []any{actor.Store.ID}
+	if actor.CashierMode() {
+		where += " AND cashier_id=?"
+		args = append(args, actor.User.ID)
+	}
 	if list.RateID > 0 {
 		where += " AND parking_rate_id=?"
 		args = append(args, list.RateID)

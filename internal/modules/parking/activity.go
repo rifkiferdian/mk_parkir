@@ -21,7 +21,13 @@ func (h *Handler) Activity(c *gin.Context) {
 	}
 	var receipt Receipt
 	var paid time.Time
-	err := h.DB.QueryRowContext(c.Request.Context(), "SELECT id,receipt_number,store_code_snapshot,paid_at,status,amount_rupiah FROM parking_transactions WHERE id=? AND store_id=?", c.Param("id"), actor.Store.ID).Scan(&receipt.ID, &receipt.Number, &receipt.StoreCode, &paid, &receipt.Status, &receipt.Amount)
+	scope := "id=? AND store_id=?"
+	args := []any{c.Param("id"), actor.Store.ID}
+	if actor.CashierMode() {
+		scope += " AND cashier_id=?"
+		args = append(args, actor.User.ID)
+	}
+	err := h.DB.QueryRowContext(c.Request.Context(), "SELECT id,receipt_number,store_code_snapshot,paid_at,status,amount_rupiah FROM parking_transactions WHERE "+scope, args...).Scan(&receipt.ID, &receipt.Number, &receipt.StoreCode, &paid, &receipt.Status, &receipt.Amount)
 	if errors.Is(err, sql.ErrNoRows) {
 		h.Render.Error(c, 404, "Transaksi tidak ditemukan.")
 		return

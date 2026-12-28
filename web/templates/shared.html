@@ -21,23 +21,30 @@
 </aside>
 {{end}}
 
-{{define "sidebar"}}
+{{define "sidebar"}}{{if not .CashierMode}}
 <button class="sidebar-overlay" type="button" data-close-sidebar aria-label="Tutup navigasi" hidden></button>
 <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
   <div class="sidebar-scroll">
-  <a class="brand" href="/dashboard">{{template "brand" .}}</a>
+  <a class="brand" href="{{.HomePath}}">{{template "brand" .}}</a>
   <div class="workspace-label"><span class="workspace-icon"><i class="fa-solid fa-building"></i></span><div><strong>Workspace parkir</strong><span>{{.Identity.Role}}</span></div><span class="online-dot" title="Sesi aktif"></span></div>
   <nav class="side-navigation">{{$group := ""}}{{range .Menus}}{{if ne $group .Group}}<p class="nav-section">{{.Group}}</p>{{$group = .Group}}{{end}}<a class="nav-link {{if eq $.NavPath .Path}}active{{end}}" href="{{.Path}}" {{if eq $.NavPath .Path}}aria-current="page"{{end}}><i class="fa-solid {{.Icon}}" aria-hidden="true"></i><span>{{.Label}}</span>{{if .Planned}}<span class="nav-soon">Segera</span>{{end}}</a>{{end}}</nav>
   <div class="sidebar-bottom"><div class="sidebar-note"><span class="note-icon"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span><strong>Simpel, sampai selesai.</strong><p>Satu tempat untuk operasional parkir store Anda.</p></div><div class="sidebar-version"><span class="tiny-dot"></span> {{.AppName}} <span>v0.1</span></div></div>
   </div>
-</aside>
+</aside>{{end}}
 {{end}}
 
-{{define "topbar"}}
+{{define "topbar"}}{{if .CashierMode}}{{template "cashier-header" .}}{{else}}
 <header class="topbar">
   <div class="topbar-left"><button class="icon-button mobile-menu" type="button" data-open-sidebar aria-controls="sidebar" aria-expanded="false" aria-label="Buka navigasi"><i class="fa-solid fa-bars"></i></button><span class="breadcrumb">Workspace <i class="fa-solid fa-chevron-right"></i> <strong>{{.Title}}</strong></span></div>
   <div class="topbar-right">
-    {{if .Identity.Stores}}
+    {{template "store-switcher" .}}
+    <span class="topbar-divider"></span>
+    {{template "profile-dropdown" .}}
+  </div>
+</header>{{end}}
+{{end}}
+{{define "app-footer"}}{{if .CashierMode}}<footer class="app-footer cashier-footer"><span>{{with .Identity.Store}}{{.Code}} &middot; {{end}}{{.Identity.User.Name}}</span><span>{{.Today}}</span></footer>{{else}}<footer class="app-footer"><span>© {{.Year}} {{.AppName}}. Operasional parkir lebih mudah.</span><span><span class="tiny-dot"></span> Workspace aktif</span></footer>{{end}}{{end}}
+{{define "store-switcher"}}{{if .Identity.Stores}}
     <details class="store-picker">
       <summary><i class="fa-solid fa-store" aria-hidden="true"></i><span>{{with .Identity.Store}}{{.Code}} · {{.Name}}{{else}}Pilih store{{end}}</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
       <form class="store-options" action="/store/switch" method="post" aria-label="Pilih store">
@@ -48,10 +55,11 @@
         </button>
         {{end}}
       </form>
-    </details>{{else}}<span class="no-store-badge"><i class="fa-solid fa-store"></i> Belum ada store</span>{{end}}
-    <span class="topbar-divider"></span>
-    <details class="profile-menu"><summary><span class="avatar">{{initials .Identity.User.Name}}</span><span class="profile-copy"><strong>{{.Identity.User.Name}}</strong><small>{{.Identity.Role}}</small></span><i class="fa-solid fa-chevron-down"></i></summary><div class="profile-dropdown"><p>Masuk sebagai <strong>{{.Identity.User.Username}}</strong></p><form method="post" action="/logout" data-logout><input type="hidden" name="_csrf" value="{{.CSRF}}"><button type="submit"><i class="fa-solid fa-arrow-right-from-bracket"></i> Keluar aplikasi</button></form></div></details>
-  </div>
+    </details>{{else}}<span class="no-store-badge"><i class="fa-solid fa-store"></i> Belum ada store</span>{{end}}{{end}}
+{{define "profile-dropdown"}}<details class="profile-menu"><summary><span class="avatar">{{initials .Identity.User.Name}}</span><span class="profile-copy"><strong>{{.Identity.User.Name}}</strong><small>{{.Identity.Role}}</small></span><i class="fa-solid fa-chevron-down"></i></summary><div class="profile-dropdown"><p>Masuk sebagai <strong>{{.Identity.User.Username}}</strong></p><form method="post" action="/logout" data-logout><input type="hidden" name="_csrf" value="{{.CSRF}}"><button type="submit"><i class="fa-solid fa-arrow-right-from-bracket"></i> Keluar aplikasi</button></form></div></details>{{end}}
+{{define "cashier-header"}}
+<header class="topbar cashier-header">
+  <div class="cashier-header-main"><a class="brand" href="{{.HomePath}}">{{template "brand" .}}</a><nav class="cashier-navigation" aria-label="Menu kasir">{{range .Menus}}<a href="{{.Path}}" class="{{if eq $.NavPath .Path}}active{{end}}" {{if eq $.NavPath .Path}}aria-current="page"{{end}}><i class="fa-solid {{.Icon}}" aria-hidden="true"></i><span>{{.Label}}</span></a>{{end}}</nav></div>
+  <div class="cashier-header-account">{{template "store-switcher" .}}{{template "profile-dropdown" .}}</div>
 </header>
 {{end}}
-{{define "app-footer"}}<footer class="app-footer"><span>© {{.Year}} {{.AppName}}. Operasional parkir lebih mudah.</span><span><span class="tiny-dot"></span> Workspace aktif</span></footer>{{end}}
