@@ -1,7 +1,10 @@
 package integration
 
 import (
+	"bytes"
+	"fmt"
 	"github.com/gin-gonic/gin"
+	"github.com/xuri/excelize/v2"
 	"mk_parkir_v2/internal/http/response"
 	"mk_parkir_v2/internal/modules/access"
 	"mk_parkir_v2/internal/modules/parking"
@@ -33,6 +36,7 @@ func TestParkingPaymentCashAndRetry(t *testing.T) {
 	})
 	handler.Routes(engine.Group("/"), func(c *gin.Context) { c.Next() })
 	engine.GET("/parking", handler.History)
+	engine.GET("/parking/export.xlsx", handler.ExportHistory)
 	engine.GET("/parking/:id/activity", handler.Activity)
 	engine.POST("/parking/:id/cancel", handler.Cancel)
 	values := url.Values{"store_id": {"1"}, "rate_id": {"1"}, "cash": {"5000"}, "quoted_amount": {"2000"}, "key": {strings.Repeat("ab", 24)}}
@@ -191,5 +195,50 @@ func TestParkingPaymentCashAndRetry(t *testing.T) {
 	actor.Superadmin = true
 	if out := cancel("2", "Superadmin membatalkan"); out.Code != 303 {
 		t.Fatalf("superadmin cancellation denied: %d %s", out.Code, out.Body.String())
+	}
+	for i := 0; i < 25; i++ {
+		_, err := db.Exec("INSERT INTO parking_transactions(store_id,cashier_id,parking_rate_id,receipt_number,idempotency_key,amount_rupiah,paid_at,store_code_snapshot,store_name_snapshot,store_address_snapshot,store_timezone_snapshot,cashier_name_snapshot,parking_rate_name_snapshot) VALUES(1,1,1,?,?,2000,UTC_TIMESTAMP(6),'PAY','Store bayar','Alamat','Asia/Jakarta','Kasir','=Motor')", fmt.Sprintf("PAGE-%d", i), fmt.Sprintf("page-key-%d", i))
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	firstPage := httptest.NewRecorder()
+	engine.ServeHTTP(firstPage, httptest.NewRequest("GET", "/parking", nil))
+	if firstPage.Code != 200 || strings.Count(firstPage.Body.String(), `class="history-receipt-number"`) != 20 {
+		t.Fatal("first page must contain 20 transactions")
+	}
+	secondPage := httptest.NewRecorder()
+	engine.ServeHTTP(secondPage, httptest.NewRequest("GET", "/parking?page=2", nil))
+	if secondPage.Code != 200 || strings.Count(secondPage.Body.String(), `class="history-receipt-number"`) != 7 {
+		t.Fatal("second page must contain remaining 7 transactions")
+	}
+	download := httptest.NewRecorder()
+	engine.ServeHTTP(download, httptest.NewRequest("GET", "/parking/export.xlsx?page=2", nil))
+	if download.Code != 200 || !strings.Contains(download.Header().Get("Content-Disposition"), ".xlsx") {
+		t.Fatalf("export failed: %d", download.Code)
+	}
+	workbook, err := excelize.OpenReader(bytes.NewReader(download.Body.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer workbook.Close()
+	exportRows, err := workbook.GetRows("Riwayat 1")
+	if err != nil || len(exportRows) != 28 {
+		t.Fatalf("export must include 27 store transactions: %d %v", len(exportRows), err)
+	}
+	formula, err := workbook.GetCellFormula("Riwayat 1", "E2")
+	if err != nil || formula != "" {
+		t.Fatal("exported text became formula")
+	}
+	filteredDownload := httptest.NewRecorder()
+	engine.ServeHTTP(filteredDownload, httptest.NewRequest("GET", "/parking/export.xlsx?method=noncash&rate_id=1", nil))
+	filteredBook, err := excelize.OpenReader(bytes.NewReader(filteredDownload.Body.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer filteredBook.Close()
+	filteredRows, err := filteredBook.GetRows("Riwayat 1")
+	if err != nil || len(filteredRows) != 2 {
+		t.Fatalf("export filter failed: %d %v", len(filteredRows), err)
 	}
 }

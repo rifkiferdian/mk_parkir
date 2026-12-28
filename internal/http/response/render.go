@@ -22,7 +22,7 @@ var Menus = []Menu{
 	{"Dashboard", "/dashboard", "fa-chart-pie", "dashboard.view", "UTAMA", "Ringkasan operasional parkir Anda.", false},
 	{"Pembayaran Parkir", "/parking/new", "fa-square-parking", "parking.pay", "UTAMA", "Terima pembayaran parkir dan cetak struk terbayar dalam satu alur singkat.", false},
 	{"Riwayat Transaksi", "/parking", "fa-receipt", "parking.view", "UTAMA", "Cari transaksi dan cetak ulang struk pembayaran parkir.", false},
-	{"Laporan", "/reports", "fa-chart-column", "reports.view", "UTAMA", "Pantau pendapatan berdasarkan tanggal, store, dan kasir.", true},
+	{"Laporan", "/reports", "fa-chart-column", "reports.view", "UTAMA", "Pantau pendapatan berdasarkan tanggal, store, dan kasir.", false},
 	{"Store", "/stores", "fa-store", "stores.manage", "MANAJEMEN", "Kelola MK1, MK2, dan store lainnya beserta identitas struk.", false},
 	{"Tarif Parkir", "/parking-rates", "fa-tags", "parkingrates.manage", "MANAJEMEN", "Atur tarif setiap jenis kendaraan di masing-masing store.", false},
 	{"Pengguna", "/users", "fa-user-group", "users.manage", "MANAJEMEN", "Kelola akun kasir, SPV, dan admin yang mengakses aplikasi.", false},

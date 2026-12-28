@@ -17,9 +17,19 @@ type History struct {
 	Total, Page, Pages, From, To int
 	Revenue, Cash, Noncash       int64
 	Previous, Next               string
+	ExportURL                    string
+	PageLinks                    []HistoryPage
 }
 
-func (h *Handler) History(c *gin.Context) {
+type HistoryPage struct {
+	Number  int
+	URL     string
+	Current bool
+}
+
+func (h *Handler) History(c *gin.Context)       { h.history(c, false) }
+func (h *Handler) ExportHistory(c *gin.Context) { h.history(c, true) }
+func (h *Handler) history(c *gin.Context, export bool) {
 	actor := response.Identity(c)
 	if actor.Store == nil {
 		h.Render.Error(c, 400, "Pilih store terlebih dahulu.")
@@ -101,6 +111,10 @@ func (h *Handler) History(c *gin.Context) {
 		where += " AND payment_method=?"
 		args = append(args, list.Method)
 	}
+	if export {
+		h.exportHistory(c, where, args, loc)
+		return
+	}
 	err = h.DB.QueryRowContext(c.Request.Context(), "SELECT COUNT(*),COALESCE(SUM(CASE WHEN status='paid' THEN amount_rupiah ELSE 0 END),0),COALESCE(SUM(CASE WHEN status='paid' AND payment_method='cash' THEN amount_rupiah ELSE 0 END),0),COALESCE(SUM(CASE WHEN status='paid' AND payment_method='noncash' THEN amount_rupiah ELSE 0 END),0) FROM parking_transactions WHERE "+where, args...).Scan(&list.Total, &list.Revenue, &list.Cash, &list.Noncash)
 	if err != nil {
 		h.Render.ServerError(c, err)
@@ -147,6 +161,18 @@ func (h *Handler) History(c *gin.Context) {
 	link := func(page int) string {
 		v := url.Values{"q": {list.Query}, "start": {list.Start}, "end": {list.End}, "method": {list.Method}, "page": {strconv.Itoa(page)}, "rate_id": {strconv.FormatUint(list.RateID, 10)}}
 		return "/parking?" + v.Encode()
+	}
+	exportQuery := url.Values{"q": {list.Query}, "start": {list.Start}, "end": {list.End}, "method": {list.Method}, "rate_id": {strconv.FormatUint(list.RateID, 10)}}
+	list.ExportURL = "/parking/export.xlsx?" + exportQuery.Encode()
+	first, last := list.Page-2, list.Page+2
+	if first < 1 {
+		first = 1
+	}
+	if last > list.Pages {
+		last = list.Pages
+	}
+	for page := first; page <= last; page++ {
+		list.PageLinks = append(list.PageLinks, HistoryPage{Number: page, URL: link(page), Current: page == list.Page})
 	}
 	if list.Page > 1 {
 		list.Previous = link(list.Page - 1)

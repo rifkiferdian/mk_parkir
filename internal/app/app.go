@@ -16,6 +16,7 @@ import (
 	"mk_parkir_v2/internal/modules/dashboard"
 	"mk_parkir_v2/internal/modules/parking"
 	"mk_parkir_v2/internal/modules/parkingrate"
+	"mk_parkir_v2/internal/modules/report"
 	"mk_parkir_v2/internal/modules/store"
 	"mk_parkir_v2/internal/modules/user"
 )
@@ -73,8 +74,11 @@ func Router(db *sql.DB, cfg config.Config) (http.Handler, error) {
 	payments.Routes(protected, authentication.Permission("parking.pay"))
 	protected.POST("/parking/:id/cancel", authentication.Permission("parking.cancel"), payments.Cancel)
 	protected.GET("/parking/:id/activity", authentication.Permission("parking.view"), payments.Activity)
+	protected.GET("/parking/export.xlsx", authentication.Permission("parking.view"), payments.ExportHistory)
 	protected.GET("/parking", authentication.Permission("parking.view"), payments.History)
 	protected.GET("/parking/history/:id", authentication.Permission("parking.view"), authentication.Permission("parking.receipt.print"), payments.Receipt)
+	reports := &report.Handler{Repository: &report.Repository{DB: db}, Render: render}
+	protected.GET("/reports", authentication.Permission("reports.view"), reports.Index)
 	users := &user.Handler{Service: &user.Service{Repository: &user.Repository{DB: db}, Access: permissions}, Render: render}
 	users.Routes(protected, authentication.Permission("users.manage"))
 	accessPages := &accessui.Handler{Service: permissions, Render: render}
