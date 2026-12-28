@@ -1,0 +1,44 @@
+{{define "head"}}
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#c2410c">
+<title>{{.Title}} · {{.AppName}}</title>
+<link rel="icon" type="image/svg+xml" href="/static/images/brand.svg">
+<link rel="stylesheet" href="/static/css/app.css"><link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
+{{end}}
+{{define "scripts"}}<script src="/static/vendor/sweetalert2/sweetalert2.all.min.js" defer></script><script src="/static/js/app.js" defer></script>{{end}}
+{{define "brand"}}<span class="brand-symbol" aria-hidden="true"><i class="fa-solid fa-square-parking"></i></span><span class="brand-word">{{.AppName}}<span class="brand-dot">.</span></span>{{end}}
+
+{{define "auth-story"}}
+<aside class="auth-story">
+  <a class="brand brand-light" href="/login" aria-label="{{.AppName}}">{{template "brand" .}}</a>
+  <div class="story-copy"><span class="eyebrow light"><span class="tiny-dot"></span> SATU SISTEM, SEMUA STORE</span><h1>Parkir beres.<br>Belanja <span>tenang.</span></h1><p>Dari pembayaran sampai struk terbayar.<br>Operasional parkir jadi lebih sederhana.</p></div>
+  <div class="parking-scene" aria-hidden="true">
+    <div class="scene-orbit"></div><div class="scene-orbit second"></div><div class="parking-sign">P</div>
+    <div class="scene-car"><i class="fa-solid fa-car-side"></i></div><div class="scene-road"><span></span><span></span><span></span><span></span></div>
+    <div class="sample-receipt"><div class="sample-receipt-top"><i class="fa-solid fa-receipt"></i><span>STRUK PARKIR</span></div><div class="sample-receipt-lines"><span></span><span></span></div><div class="sample-paid"><i class="fa-solid fa-circle-check"></i> TERBAYAR</div><div class="receipt-perforation"></div></div>
+    <div class="scene-chip"><span><i class="fa-solid fa-check"></i></span> Praktis di setiap transaksi</div>
+  </div>
+  <div class="story-footer"><span><i class="fa-solid fa-store"></i> Multi-store</span><span><i class="fa-solid fa-shield-halved"></i> Akses sesuai peran</span><span><i class="fa-solid fa-print"></i> Struk terbayar</span></div>
+</aside>
+{{end}}
+
+{{define "sidebar"}}
+<button class="sidebar-overlay" type="button" data-close-sidebar aria-label="Tutup navigasi" hidden></button>
+<aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
+  <a class="brand" href="/dashboard">{{template "brand" .}}</a>
+  <div class="workspace-label"><span class="workspace-icon"><i class="fa-solid fa-building"></i></span><div><strong>Workspace parkir</strong><span>{{.Identity.Role}}</span></div><span class="online-dot" title="Sesi aktif"></span></div>
+  <nav class="side-navigation">{{$group := ""}}{{range .Menus}}{{if ne $group .Group}}<p class="nav-section">{{.Group}}</p>{{$group = .Group}}{{end}}<a class="nav-link {{if eq $.NavPath .Path}}active{{end}}" href="{{.Path}}" {{if eq $.NavPath .Path}}aria-current="page"{{end}}><i class="fa-solid {{.Icon}}" aria-hidden="true"></i><span>{{.Label}}</span>{{if .Planned}}<span class="nav-soon">Segera</span>{{end}}</a>{{end}}</nav>
+  <div class="sidebar-bottom"><div class="sidebar-note"><span class="note-icon"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span><strong>Simpel, sampai selesai.</strong><p>Satu tempat untuk operasional parkir store Anda.</p></div><div class="sidebar-version"><span class="tiny-dot"></span> {{.AppName}} <span>v0.1</span></div></div>
+</aside>
+{{end}}
+
+{{define "topbar"}}
+<header class="topbar">
+  <div class="topbar-left"><button class="icon-button mobile-menu" type="button" data-open-sidebar aria-controls="sidebar" aria-expanded="false" aria-label="Buka navigasi"><i class="fa-solid fa-bars"></i></button><span class="breadcrumb">Workspace <i class="fa-solid fa-chevron-right"></i> <strong>{{.Title}}</strong></span></div>
+  <div class="topbar-right">
+    {{if .Identity.Stores}}<form action="/store/switch" method="post" class="store-picker"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label for="store_id"><i class="fa-solid fa-store" aria-hidden="true"></i><span class="sr-only">Store aktif</span></label><select id="store_id" name="store_id" data-store-select>{{range .Identity.Stores}}<option value="{{.ID}}" {{if $.Identity.Store}}{{if eq $.Identity.Store.ID .ID}}selected{{end}}{{end}}>{{.Code}} · {{.Name}}</option>{{end}}</select><button class="store-submit" type="submit" aria-label="Pilih store"><i class="fa-solid fa-arrow-right"></i></button></form>{{else}}<span class="no-store-badge"><i class="fa-solid fa-store"></i> Belum ada store</span>{{end}}
+    <span class="topbar-divider"></span>
+    <details class="profile-menu"><summary><span class="avatar">{{initials .Identity.User.Name}}</span><span class="profile-copy"><strong>{{.Identity.User.Name}}</strong><small>{{.Identity.Role}}</small></span><i class="fa-solid fa-chevron-down"></i></summary><div class="profile-dropdown"><p>Masuk sebagai <strong>{{.Identity.User.Username}}</strong></p><form method="post" action="/logout" data-logout><input type="hidden" name="_csrf" value="{{.CSRF}}"><button type="submit"><i class="fa-solid fa-arrow-right-from-bracket"></i> Keluar aplikasi</button></form></div></details>
+  </div>
+</header>
+{{end}}
+{{define "app-footer"}}<footer class="app-footer"><span>© {{.Year}} {{.AppName}}. Operasional parkir lebih mudah.</span><span><span class="tiny-dot"></span> Workspace aktif</span></footer>{{end}}

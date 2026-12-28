@@ -1,0 +1,22 @@
+{{define "login"}}<!doctype html><html lang="id"><head>{{template "head" .}}</head><body class="auth-page">
+<main class="auth-shell">{{template "auth-story" .}}
+  <section class="auth-panel" aria-labelledby="login-heading">
+    <div class="auth-mobile-brand brand">{{template "brand" .}}</div>
+    <div class="auth-form-wrap">
+      <div class="auth-greeting"><span class="greeting-icon"><i class="fa-solid fa-hand"></i></span> SELAMAT DATANG KEMBALI</div>
+      <h2 id="login-heading">Siap memulai hari?</h2><p class="auth-description">Masuk untuk mengelola parkir di store Anda.</p>
+      {{if .Created}}<div class="alert alert-success" role="status"><i class="fa-solid fa-circle-check"></i><span>Akun superadmin berhasil dibuat. Silakan masuk.</span></div>{{end}}
+      {{if .LoggedOut}}<div class="alert alert-success" role="status"><i class="fa-solid fa-circle-check"></i><span>Anda berhasil keluar. Sampai jumpa kembali!</span></div>{{end}}
+      {{if .Error}}<div class="alert alert-error" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{.Error}}</span></div>{{end}}
+      <form action="/login" method="post" class="auth-form" data-submit-loading>
+        <input type="hidden" name="_csrf" value="{{.CSRF}}">
+        <div class="form-field"><label for="username">Username</label><div class="input-wrap"><i class="fa-regular fa-user" aria-hidden="true"></i><input id="username" name="username" value="{{.Username}}" placeholder="Masukkan username Anda" autocomplete="username" maxlength="100" required autofocus></div></div>
+        <div class="form-field"><label for="password">Kata sandi</label><div class="input-wrap"><i class="fa-solid fa-lock" aria-hidden="true"></i><input id="password" name="password" type="password" placeholder="Masukkan kata sandi" autocomplete="current-password" maxlength="72" required><button type="button" class="password-toggle" data-toggle-password="password" aria-label="Tampilkan kata sandi" aria-pressed="false"><i class="fa-regular fa-eye"></i></button></div></div>
+        <div class="login-helper"><span><i class="fa-solid fa-shield-halved"></i> Sesi Anda terlindungi</span><button type="button" class="text-button" data-help-login>Lupa kata sandi?</button></div>
+        <button type="submit" class="button button-primary button-full"><span>Masuk ke dashboard</span><i class="fa-solid fa-arrow-right"></i></button>
+      </form>
+      <div class="auth-divider"><span></span><span>AKSES WORKSPACE</span><span></span></div><p class="auth-help">Belum memiliki akun? <span>Hubungi admin store Anda.</span></p><div class="auth-security"><i class="fa-solid fa-lock"></i> Akses sesuai role dan store yang ditugaskan</div>
+    </div>
+    <footer class="auth-footer"><span>© {{.AppName}}</span><span>Dibuat untuk operasional yang lebih mudah.</span></footer>
+  </section>
+</main>{{template "scripts" .}}</body></html>{{end}}

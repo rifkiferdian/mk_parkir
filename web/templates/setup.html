@@ -1,0 +1,14 @@
+{{define "setup"}}<!doctype html><html lang="id"><head>{{template "head" .}}</head><body class="auth-page"><main class="auth-shell">{{template "auth-story" .}}
+<section class="auth-panel setup-panel" aria-labelledby="setup-heading"><div class="auth-mobile-brand brand">{{template "brand" .}}</div>
+  <div class="auth-form-wrap"><span class="eyebrow orange"><i class="fa-solid fa-wand-magic-sparkles"></i> MULAI DARI SINI</span><h2 id="setup-heading">Workspace baru,<br>langkah pertama.</h2><p class="auth-description">Buat akun superadmin untuk mulai mengelola aplikasi. Halaman ini hanya tersedia untuk akun pertama.</p>
+    {{if .Error}}<div class="alert alert-error" role="alert"><i class="fa-solid fa-circle-exclamation"></i><span>{{.Error}}</span></div>{{end}}
+    <form action="/setup" method="post" class="auth-form" data-submit-loading>
+      <input type="hidden" name="_csrf" value="{{.CSRF}}">
+      <div class="form-field"><label for="name">Nama lengkap</label><div class="input-wrap"><i class="fa-regular fa-address-card"></i><input id="name" name="name" value="{{.Name}}" placeholder="Nama Anda" maxlength="150" autocomplete="name" required autofocus></div></div>
+      <div class="form-field"><label for="username">Username</label><div class="input-wrap"><i class="fa-regular fa-user"></i><input id="username" name="username" value="{{.Username}}" placeholder="Contoh: admin.mk" pattern="[a-zA-Z0-9_.\-]{3,50}" minlength="3" maxlength="50" autocomplete="username" required></div></div>
+      <div class="form-field"><label for="password">Kata sandi</label><div class="input-wrap"><i class="fa-solid fa-lock"></i><input id="password" name="password" type="password" placeholder="Minimal 6 karakter" minlength="6" maxlength="72" autocomplete="new-password" required><button type="button" class="password-toggle" data-toggle-password="password" aria-label="Tampilkan kata sandi" aria-pressed="false"><i class="fa-regular fa-eye"></i></button></div><small class="field-hint">Gunakan kata sandi unik, minimal 6 karakter.</small></div>
+      <div class="form-field"><label for="confirmation">Konfirmasi kata sandi</label><div class="input-wrap"><i class="fa-solid fa-lock"></i><input id="confirmation" name="confirmation" type="password" placeholder="Ulangi kata sandi" minlength="6" maxlength="72" autocomplete="new-password" required></div></div>
+      <button class="button button-primary button-full" type="submit"><span>Buat akun superadmin</span><i class="fa-solid fa-arrow-right"></i></button>
+    </form><p class="setup-note"><i class="fa-solid fa-circle-info"></i> Akun ini dapat mengelola seluruh store dan hak akses pengguna.</p>
+  </div><footer class="auth-footer"><span>© {{.AppName}}</span><span>Awal yang baik untuk hari yang produktif.</span></footer>
+</section></main>{{template "scripts" .}}</body></html>{{end}}

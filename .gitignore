@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+node_modules/
+bin/
+tmp/
+dist/
+coverage.out
+*.log
+web/static/css/app.css
+web/static/js/app.js
+web/static/vendor/sweetalert2/
+web/static/vendor/fontawesome/

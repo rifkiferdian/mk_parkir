@@ -1,0 +1,24 @@
+{
+  "name": "mk-parkir",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Asset frontend monolith Go Gin MK Parkir",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "assets": "node scripts/copy-assets.mjs",
+    "postinstall": "npm run assets",
+    "dev": "npm run assets && tailwindcss -i ./web/assets/css/input.css -o ./web/static/css/app.css --watch",
+    "build:css": "tailwindcss -i ./web/assets/css/input.css -o ./web/static/css/app.css --minify",
+    "build": "npm run assets && npm run build:css"
+  },
+  "dependencies": {
+    "@fortawesome/fontawesome-free": "^7.3.1",
+    "sweetalert2": "^11.26.40"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4.3.5",
+    "tailwindcss": "^4.3.5"
+  }
+}
