@@ -10,7 +10,7 @@ import (
 )
 
 func (h *Handler) exportHistory(c *gin.Context, where string, args []any, loc *time.Location) {
-	rows, err := h.DB.QueryContext(c.Request.Context(), "SELECT t.id,t.receipt_number,t.parking_rate_name_snapshot,t.cashier_name_snapshot,t.paid_at,t.amount_rupiah,t.payment_method,t.store_code_snapshot,t.status,t.cancellation_reason,t.cash_received,t.cancelled_at,COALESCE(u.name,'') FROM (SELECT * FROM parking_transactions WHERE "+where+") t LEFT JOIN users u ON u.id=t.cancelled_by ORDER BY t.paid_at DESC,t.id DESC", args...)
+	rows, err := h.DB.QueryContext(c.Request.Context(), "SELECT t.id,t.receipt_number,t.parking_rate_name_snapshot,t.cashier_name_snapshot,t.paid_at,t.amount_rupiah,t.payment_method,t.store_code_snapshot,t.status,t.cancellation_reason,t.cash_received,t.cancelled_at,COALESCE(u.name,''),COALESCE(f.id,0),COALESCE(f.amount_rupiah,0),COALESCE(f.payment_method,''),COALESCE(f.handed_by_name,''),f.refunded_at,COALESCE(f.note,'') FROM (SELECT * FROM parking_transactions WHERE "+where+") t LEFT JOIN users u ON u.id=t.cancelled_by LEFT JOIN parking_refunds f ON f.transaction_id=t.id ORDER BY t.paid_at DESC,t.id DESC", args...)
 	if err != nil {
 		h.Render.ServerError(c, err)
 		return
@@ -23,7 +23,7 @@ func (h *Handler) exportHistory(c *gin.Context, where string, args []any, loc *t
 		h.Render.ServerError(c, err)
 		return
 	}
-	headers := []any{"No.", "Nomor struk", "Store", "Waktu pembayaran (" + loc.String() + ")", "Nama tarif", "Kasir", "Metode", "Nominal (Rp)", "Uang diterima (Rp)", "Kembalian (Rp)", "Status", "Alasan pembatalan", "Dibatalkan oleh", "Waktu pembatalan (" + loc.String() + ")"}
+	headers := []any{"No.", "Nomor struk", "Store", "Waktu pembayaran (" + loc.String() + ")", "Nama tarif", "Kasir", "Metode", "Nominal (Rp)", "Uang diterima (Rp)", "Kembalian (Rp)", "Status", "Alasan pembatalan", "Dibatalkan oleh", "Waktu pembatalan (" + loc.String() + ")", "Status pengembalian", "Nominal pengembalian (Rp)", "Metode pengembalian", "Diserahkan oleh", "Waktu pengembalian (" + loc.String() + ")", "Catatan pengembalian"}
 	sheetIndex := 0
 	var writer *excelize.StreamWriter
 	newSheet := func() error {
@@ -46,7 +46,7 @@ func (h *Handler) exportHistory(c *gin.Context, where string, args []any, loc *t
 		if e = writer.SetColWidth(1, 1, 8); e != nil {
 			return e
 		}
-		if e = writer.SetColWidth(2, 14, 24); e != nil {
+		if e = writer.SetColWidth(2, len(headers), 24); e != nil {
 			return e
 		}
 		styled := make([]any, len(headers))
@@ -66,7 +66,8 @@ func (h *Handler) exportHistory(c *gin.Context, where string, args []any, loc *t
 		var cash sql.NullInt64
 		var cancelled sql.NullTime
 		var cancelledBy string
-		if err = rows.Scan(&receipt.ID, &receipt.Number, &receipt.Rate, &receipt.Cashier, &paid, &receipt.Amount, &receipt.Method, &receipt.StoreCode, &receipt.Status, &receipt.Reason, &cash, &cancelled, &cancelledBy); err != nil {
+		var refundedAt sql.NullTime
+		if err = rows.Scan(&receipt.ID, &receipt.Number, &receipt.Rate, &receipt.Cashier, &paid, &receipt.Amount, &receipt.Method, &receipt.StoreCode, &receipt.Status, &receipt.Reason, &cash, &cancelled, &cancelledBy, &receipt.Refund.ID, &receipt.Refund.Amount, &receipt.Refund.Method, &receipt.Refund.By, &refundedAt, &receipt.Refund.Note); err != nil {
 			h.Render.ServerError(c, err)
 			return
 		}
@@ -100,6 +101,28 @@ func (h *Handler) exportHistory(c *gin.Context, where string, args []any, loc *t
 			cancelledTime = cancelled.Time.In(loc).Format("02/01/2006 15:04:05")
 		}
 		data := []any{number, displayNumber(receipt.Number, receipt.StoreCode, receipt.ID, paid), receipt.StoreCode, paid.In(loc).Format("02/01/2006 15:04:05"), receipt.Rate, receipt.Cashier, method, receipt.Amount, cashCell, changeCell, status, receipt.Reason, cancelledBy, cancelledTime}
+		refundStatus := ""
+		var refundAmount any
+		refundMethod := ""
+		refundTime := ""
+		if receipt.Status == "cancelled" {
+			if receipt.Refund.ID > 0 {
+				refundStatus = "Sudah dikembalikan"
+				refundAmount = receipt.Refund.Amount
+				refundMethod = "Tunai"
+				if receipt.Refund.Method == "noncash" {
+					refundMethod = "Non tunai"
+				}
+				if refundedAt.Valid {
+					refundTime = refundedAt.Time.In(loc).Format("02/01/2006 15:04:05")
+				}
+			} else if receipt.Amount > 0 {
+				refundStatus = "Belum dicatat"
+			} else {
+				refundStatus = "Tidak perlu"
+			}
+		}
+		data = append(data, refundStatus, refundAmount, refundMethod, receipt.Refund.By, refundTime, receipt.Refund.Note)
 		if err = writer.SetRow(fmt.Sprintf("A%d", row), data); err != nil {
 			h.Render.ServerError(c, err)
 			return

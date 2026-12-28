@@ -618,3 +618,47 @@ document.querySelectorAll('[data-open-shift-records]').forEach((button) => {
   dialog.querySelector('[data-close-shift-records]').addEventListener('click', () => dialog.close());
   dialog.addEventListener('close', () => button.focus());
 });
+const refundDialog = document.querySelector('#refund-dialog');
+if (refundDialog) {
+  const container = refundDialog.querySelector('[data-refund-content]');
+  let controller;
+  let source;
+  document.querySelectorAll('[data-open-refund]').forEach((link) => {
+    link.addEventListener('click', async (event) => {
+      event.preventDefault();
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      source = link;
+      container.textContent = 'Memuat pengembalian...';
+      refundDialog.showModal();
+      try {
+        const result = await fetch(link.href, {signal: request.signal});
+        if (!result.ok || result.redirected) throw new Error('Refund unavailable');
+        const markup = await result.text();
+        if (request.signal.aborted) return;
+        const detail = new DOMParser().parseFromString(markup, 'text/html').querySelector('[data-refund-detail]');
+        if (!detail) throw new Error('Refund unavailable');
+        container.replaceChildren(detail);
+        const form = detail.querySelector('[data-refund-form]');
+        if (form) {
+          form.elements.namedItem('return_to').value = window.location.pathname + window.location.search;
+          form.addEventListener('submit', () => {
+            const button = form.querySelector('[type="submit"]');
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
+          });
+        }
+      } catch (error) {
+        if (error.name !== 'AbortError') container.textContent = 'Data pengembalian belum dapat dimuat. Tutup modal lalu coba kembali.';
+      }
+    });
+  });
+  refundDialog.addEventListener('click', (event) => {
+    if (event.target.closest('[data-close-refund]')) refundDialog.close();
+  });
+  refundDialog.addEventListener('close', () => {
+    controller?.abort();
+    source?.focus({preventScroll: true});
+  });
+}

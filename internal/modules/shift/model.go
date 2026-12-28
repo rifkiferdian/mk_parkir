@@ -13,6 +13,8 @@ var ErrForbidden = errors.New("Anda tidak memiliki izin untuk tindakan shift ini
 var ErrNotFound = errors.New("Shift tidak ditemukan pada store ini.")
 
 type Shift struct {
+	PendingRefunds                                       int
+	PendingCash, PendingNoncash                          int64
 	ID, StoreID, CashierID                               uint64
 	Cashier, Status, ClosingNote, ApprovalNote, Approver string
 	Opening, Cash, Noncash, Expected, Difference         int64

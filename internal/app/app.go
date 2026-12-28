@@ -79,6 +79,8 @@ func Router(db *sql.DB, cfg config.Config) (http.Handler, error) {
 	protected.POST("/shifts/:id/approve", authentication.Permission("shifts.approve"), shifts.Approve)
 	payments := &parking.Handler{DB: db, Render: render}
 	payments.Routes(protected, authentication.Permission("parking.pay"))
+	protected.GET("/parking/:id/refund", authentication.Permission("parking.view"), payments.RefundPage)
+	protected.POST("/parking/:id/refund", authentication.Permission("parking.refund"), payments.RecordRefund)
 	protected.POST("/parking/:id/cancel", authentication.Permission("parking.cancel"), payments.Cancel)
 	protected.GET("/parking/:id/activity", authentication.Permission("parking.view"), payments.Activity)
 	protected.GET("/parking/export.xlsx", authentication.Permission("parking.view"), payments.ExportHistory)

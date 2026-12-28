@@ -1,0 +1,20 @@
+﻿{{define "parking-refund"}}<div data-refund-detail>
+<div class="refund-transaction"><span>Nomor struk</span><strong>{{.Receipt.Number}}</strong><small>Dibatalkan &middot; {{.Receipt.Reason}}</small></div>
+{{if .Receipt.Refund.ID}}
+<div class="refund-completed"><i class="fa-solid fa-circle-check" aria-hidden="true"></i> Uang sudah dikembalikan</div>
+<dl class="receipt-summary refund-summary"><div><dt>Nominal</dt><dd>{{rupiah .Receipt.Refund.Amount}}</dd></div><div><dt>Metode pengembalian</dt><dd>{{if eq .Receipt.Refund.Method "noncash"}}Non tunai{{else}}Tunai{{end}}</dd></div><div><dt>Diserahkan oleh</dt><dd>{{.Receipt.Refund.By}}</dd></div><div><dt>Waktu penyerahan</dt><dd>{{.Receipt.Refund.Time}}</dd></div></dl>
+{{if .Receipt.Refund.Note}}<div class="shift-note"><strong>Catatan penyerahan</strong><p>{{.Receipt.Refund.Note}}</p></div>{{end}}
+{{else if le .Receipt.Amount 0}}<p class="shift-description">Transaksi ini bernilai Rp 0 sehingga tidak memerlukan pengembalian uang.</p>
+{{else}}
+<div class="refund-pending-notice">Pengembalian belum dicatat</div>
+<dl class="receipt-summary refund-summary"><div><dt>Nominal pengembalian penuh</dt><dd>{{rupiah .Receipt.Amount}}</dd></div><div><dt>Metode pengembalian</dt><dd>{{if eq .Receipt.Method "noncash"}}Non tunai{{else}}Tunai{{end}}</dd></div></dl>
+{{if .Identity.Can "parking.refund"}}
+<form method="post" action="/parking/{{.Receipt.ID}}/refund" class="shift-form" data-refund-form>
+<input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="amount" value="{{.Receipt.Amount}}"><input type="hidden" name="payment_method" value="{{.Receipt.Method}}"><input type="hidden" name="return_to" value="/parking">
+<label for="refund-note">Catatan penyerahan</label><textarea id="refund-note" name="note" class="store-input" rows="2" maxlength="500" placeholder="Contoh diserahkan langsung ke pelanggan (opsional)"></textarea>
+<p class="shift-description">Pengembalian penuh mengikuti nominal dan metode pembayaran semula. Isi setelah dana benar-benar diserahkan. Nama Anda dan waktu saat menyimpan akan dicatat sebagai petugas penyerahan.</p>
+<label class="refund-confirmation"><input type="checkbox" name="confirmed" value="1" required><span>Saya sudah mengembalikan {{rupiah .Receipt.Amount}} kepada pelanggan.</span></label>
+<div class="rate-actions"><button type="button" class="button button-subtle" data-close-refund>Kembali</button><button type="submit" class="button button-primary">Simpan pengembalian</button></div>
+</form>{{else}}<p class="shift-description">Pencatatan penyerahan dilakukan petugas dengan permission parking.refund.</p>{{end}}
+{{end}}
+</div>{{end}}

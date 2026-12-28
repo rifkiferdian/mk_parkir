@@ -133,7 +133,7 @@ func (h *Handler) history(c *gin.Context, export bool) {
 	}
 	offset := (list.Page - 1) * 20
 	queryArgs := append(append([]any{}, args...), offset)
-	rows, err := h.DB.QueryContext(c.Request.Context(), "SELECT id,receipt_number,parking_rate_name_snapshot,cashier_name_snapshot,paid_at,amount_rupiah,payment_method,store_code_snapshot,status,cancellation_reason FROM parking_transactions WHERE "+where+" ORDER BY paid_at DESC,id DESC LIMIT 20 OFFSET ?", queryArgs...)
+	rows, err := h.DB.QueryContext(c.Request.Context(), "SELECT t.id,t.receipt_number,t.parking_rate_name_snapshot,t.cashier_name_snapshot,t.paid_at,t.amount_rupiah,t.payment_method,t.store_code_snapshot,t.status,t.cancellation_reason,COALESCE(f.id,0) FROM (SELECT * FROM parking_transactions WHERE "+where+") t LEFT JOIN parking_refunds f ON f.transaction_id=t.id ORDER BY t.paid_at DESC,t.id DESC LIMIT 20 OFFSET ?", queryArgs...)
 	if err != nil {
 		h.Render.ServerError(c, err)
 		return
@@ -142,7 +142,7 @@ func (h *Handler) history(c *gin.Context, export bool) {
 	for rows.Next() {
 		var r Receipt
 		var paid time.Time
-		if err = rows.Scan(&r.ID, &r.Number, &r.Rate, &r.Cashier, &paid, &r.Amount, &r.Method, &r.StoreCode, &r.Status, &r.Reason); err != nil {
+		if err = rows.Scan(&r.ID, &r.Number, &r.Rate, &r.Cashier, &paid, &r.Amount, &r.Method, &r.StoreCode, &r.Status, &r.Reason, &r.Refund.ID); err != nil {
 			h.Render.ServerError(c, err)
 			return
 		}
@@ -180,5 +180,5 @@ func (h *Handler) history(c *gin.Context, export bool) {
 	if list.Page < list.Pages {
 		list.Next = link(list.Page + 1)
 	}
-	h.Render.HTML(c, 200, "parking-history", gin.H{"Title": "Riwayat Transaksi", "List": list, "Cancelled": c.Query("cancelled") == "1"})
+	h.Render.HTML(c, 200, "parking-history", gin.H{"Title": "Riwayat Transaksi", "List": list, "Cancelled": c.Query("cancelled") == "1", "RefundSaved": c.Query("refunded") == "1"})
 }

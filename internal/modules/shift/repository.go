@@ -57,6 +57,10 @@ func (s *Service) Get(ctx context.Context, actor *access.Identity, id uint64) (S
 		}
 		shift.Expected = shift.Opening + shift.Cash
 	}
+	err = s.DB.QueryRowContext(ctx, "SELECT COUNT(*),COALESCE(SUM(CASE WHEN t.payment_method='cash' THEN t.amount_rupiah ELSE 0 END),0),COALESCE(SUM(CASE WHEN t.payment_method='noncash' THEN t.amount_rupiah ELSE 0 END),0) FROM parking_transactions t WHERE t.shift_id=? AND t.status='cancelled' AND t.amount_rupiah>0 AND NOT EXISTS(SELECT 1 FROM parking_refunds f WHERE f.transaction_id=t.id)", id).Scan(&shift.PendingRefunds, &shift.PendingCash, &shift.PendingNoncash)
+	if err != nil {
+		return shift, err
+	}
 	format(&shift, actor)
 	return shift, nil
 }

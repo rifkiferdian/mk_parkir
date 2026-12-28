@@ -621,4 +621,19 @@ textarea.store-input { min-height:90px; line-height:1.7; }
  .shift-page .shift-detail-grid { margin-bottom:0; }
  .shift-page .shift-form { gap:7px; }
  .shift-page .store-form-body { padding:12px 14px; }
-}
+}.refund-dialog { width:min(480px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow:auto; }
+.refund-transaction { display:flex; flex-direction:column; gap:6px; padding:14px; border:1px solid #e2e8f0; border-radius:9px; background:#f8fafc; margin-bottom:16px; }
+.refund-transaction span,.refund-transaction small { color:#64748b; font-size:11px; line-height:1.6; }
+.refund-transaction strong { color:#334155; font-size:13px; overflow-wrap:anywhere; }
+.refund-pending-badge,.refund-pending-notice { color:#9a3412; background:#fff7ed; border:1px solid #fed7aa; border-radius:5px; font-size:10px; padding:4px 7px; white-space:nowrap; }
+.refund-pending-notice { white-space:normal; padding:10px 12px; font-size:12px; margin-bottom:14px; }
+.refund-completed { display:flex; align-items:center; gap:8px; padding:12px; margin-bottom:16px; background:#ecfdf5; color:#047857; font-size:12px; border-radius:8px; }
+.refund-summary { margin-top:0; padding:0; border:0; }
+.refund-dialog .refund-confirmation { display:flex; align-items:flex-start; gap:9px; padding:12px; border:1px solid #cbd5e1; border-radius:8px; color:#334155; font-size:12px; line-height:1.6; cursor:pointer; }
+.refund-confirmation input { width:15px; height:15px; margin-top:2px; flex-shrink:0; accent-color:#c2410c; }
+.refund-dialog .shift-description { margin:3px 0; }
+.refund-action { color:#9a3412; background:#fff7ed; border-color:#fed7aa; }
+.refund-action:hover { background:#ffedd5; }
+.refund-activity-summary,.shift-refund-warning { display:flex; flex-direction:column; gap:6px; margin-bottom:14px; padding:12px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; font-size:12px; color:#475569; }
+.refund-activity-summary span { font-size:11px; line-height:1.6; }
+.shift-refund-warning { margin-top:12px; margin-bottom:0; background:#fff7ed; border-color:#fed7aa; color:#9a3412; font-size:11px; line-height:1.6; }

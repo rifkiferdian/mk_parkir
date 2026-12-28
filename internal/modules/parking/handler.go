@@ -26,6 +26,7 @@ type Rate struct {
 	Amount     int64
 }
 type Receipt struct {
+	Refund                                                       RefundInfo
 	Status, Reason                                               string
 	StoreCode                                                    string
 	Method                                                       string
@@ -233,6 +234,11 @@ func (h *Handler) Receipt(c *gin.Context) {
 	r.Time = paid.In(loc).Format("02/01/2006 15:04:05")
 	r.Number = displayNumber(r.Number, r.StoreCode, r.ID, paid)
 	r.Change = r.Cash - r.Amount
+	r.Refund, err = h.loadRefund(c.Request.Context(), r.ID, loc)
+	if err != nil {
+		h.Render.ServerError(c, err)
+		return
+	}
 	if history && c.Query("preview") == "1" {
 		h.Render.HTML(c, 200, "receipt-preview", gin.H{"Receipt": r})
 		return

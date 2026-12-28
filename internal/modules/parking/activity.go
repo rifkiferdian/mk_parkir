@@ -31,7 +31,7 @@ func (h *Handler) Activity(c *gin.Context) {
 		return
 	}
 	receipt.Number = displayNumber(receipt.Number, receipt.StoreCode, receipt.ID, paid)
-	rows, err := h.DB.QueryContext(c.Request.Context(), "SELECT a.action,COALESCE(u.name,''),a.created_at,COALESCE(a.metadata,'{}') FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id WHERE a.store_id=? AND a.entity_type='parking_transaction' AND a.entity_id=? AND a.action IN ('parking.paid','parking.cancelled') ORDER BY a.created_at,a.id", actor.Store.ID, receipt.ID)
+	rows, err := h.DB.QueryContext(c.Request.Context(), "SELECT a.action,COALESCE(u.name,''),a.created_at,COALESCE(a.metadata,'{}') FROM audit_logs a LEFT JOIN users u ON u.id=a.actor_id WHERE a.store_id=? AND a.entity_type='parking_transaction' AND a.entity_id=? AND a.action IN ('parking.paid','parking.cancelled','parking.refunded') ORDER BY a.created_at,a.id", actor.Store.ID, receipt.ID)
 	if err != nil {
 		h.Render.ServerError(c, err)
 		return
@@ -67,7 +67,9 @@ func (h *Handler) Activity(c *gin.Context) {
 		item.Device = details.Device
 		item.Reason = details.Reason
 		item.Time = at.In(loc).Format("02/01/2006 15:04:05 MST")
-		if item.Action == "parking.paid" {
+		if item.Action == "parking.refunded" {
+			item.Action = "Pengembalian uang"
+		} else if item.Action == "parking.paid" {
 			item.Action = "Pembayaran"
 		} else {
 			item.Action = "Pembatalan"
@@ -75,6 +77,11 @@ func (h *Handler) Activity(c *gin.Context) {
 		items = append(items, item)
 	}
 	if err = rows.Err(); err != nil {
+		h.Render.ServerError(c, err)
+		return
+	}
+	receipt.Refund, err = h.loadRefund(c.Request.Context(), receipt.ID, loc)
+	if err != nil {
 		h.Render.ServerError(c, err)
 		return
 	}
