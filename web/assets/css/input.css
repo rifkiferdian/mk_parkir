@@ -170,3 +170,264 @@ input:focus { outline:none; }
 .rate-icon-picker input:checked + span { color:#c2410c; border-color:#ea580c; background:#fff7ed; }
 .rate-icon-picker input:focus-visible + span { outline:2px solid #c2410c; outline-offset:2px; }
 .store-table .row-number,.transaction-table .row-number { width:64px; text-align:center; white-space:nowrap; color:#64748b; font-variant-numeric:tabular-nums; }
+.payment-layout { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(310px,1fr); gap:24px; align-items:start; }
+.payment-rate-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; padding:24px; }
+.payment-rate { position:relative; cursor:pointer; }
+.payment-rate input { position:absolute; opacity:0; width:1px; height:1px; }
+.payment-rate-card { display:flex; flex-direction:column; gap:14px; padding:22px; border:2px solid #e2e8f0; border-radius:12px; color:#475569; transition:background .15s,border-color .15s; }
+.payment-rate-top { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.payment-rate-top i { font-size:28px; color:#94a3b8; }
+.payment-rate-card strong { font-size:15px; overflow-wrap:anywhere; }
+.payment-rate-card b { font-size:24px; color:#0f172a; }
+.payment-rate input:checked + span { border-color:#ea580c; background:#fff7ed; }
+.payment-rate input:checked + span i { color:#c2410c; }
+.payment-rate input:focus-visible + span { outline:3px solid #fb923c; outline-offset:3px; }
+.payment-layout kbd,.payment-receipt-actions kbd { font-family:inherit; font-size:10px; padding:3px 6px; border:1px solid #cbd5e1; border-radius:4px; font-weight:500; }
+.payment-checkout { padding:26px; }
+.payment-checkout h2 { font-size:17px; }
+.payment-total { padding:24px 0; display:flex; flex-direction:column; gap:8px; color:#64748b; font-size:12px; }
+.payment-total strong { font-size:40px; letter-spacing:-1px; color:#0f172a; }
+.payment-cash-label { display:flex; justify-content:space-between; margin-bottom:10px; font-size:13px; color:#475569; }
+.payment-cash-field { display:flex; align-items:center; gap:10px; padding:12px 16px; border:1px solid #cbd5e1; border-radius:9px; }
+.payment-cash-field:focus-within { outline:2px solid #ea580c; outline-offset:2px; }
+.payment-cash-field span { color:#64748b; }
+.payment-cash-field input { min-width:0; width:100%; border:0; background:transparent; font-size:28px; font-weight:700; outline:none; }
+.payment-exact { width:100%; margin-top:12px; justify-content:space-between; }
+.payment-change { display:flex; justify-content:space-between; align-items:center; gap:10px; margin:24px 0; padding:18px; border-radius:9px; background:#ecfdf5; color:#047857; font-size:13px; }
+.payment-change strong { font-size:24px; }
+.payment-change.insufficient { background:#fff7ed; color:#9a3412; }
+.payment-pay { width:100%; justify-content:space-between; padding:15px; }
+.payment-pay:disabled { opacity:.5; cursor:not-allowed; }
+.payment-hint { text-align:center; color:#64748b; font-size:11px; margin-top:14px; }
+.payment-success { text-align:center; margin:0 auto 28px; }
+.payment-success-icon { display:inline-grid; place-items:center; width:48px; height:48px; border-radius:50%; background:#dcfce7; color:#15803d; font-size:23px; margin-bottom:14px; }
+.payment-success h1 { font-size:27px; color:#0f172a; }
+.payment-success p { color:#64748b; margin-top:8px; }
+.payment-success-change { display:flex; flex-direction:column; gap:8px; margin:20px 0; color:#047857; }
+.payment-success-change strong { font-size:36px; }
+.payment-receipt-actions { display:flex; flex-wrap:wrap; justify-content:center; gap:12px; }
+.parking-receipt { width:100%; max-width:340px; margin:0 auto 30px; padding:26px; background:white; border:1px solid #e2e8f0; font-family:monospace; font-size:12px; color:#111; }
+.parking-receipt header,.parking-receipt h3,.parking-receipt > p,.parking-receipt footer { text-align:center; }
+.parking-receipt header i { font-size:30px; margin-bottom:10px; }
+.parking-receipt h2 { font-size:17px; }
+.parking-receipt h3 { font-size:12px; margin:18px 0 10px; border-top:1px dashed #999; padding-top:14px; }
+.receipt-number { overflow-wrap:anywhere; }
+.parking-receipt dl { margin-top:16px; border-top:1px dashed #999; padding-top:10px; }
+.parking-receipt dl div { display:flex; justify-content:space-between; gap:12px; margin:8px 0; }
+.parking-receipt dd { text-align:right; overflow-wrap:anywhere; }
+.receipt-total { font-weight:700; font-size:15px; }
+.parking-receipt footer { border-top:1px dashed #999; margin-top:18px; padding-top:14px; white-space:pre-line; }
+@media(max-width:1000px) { .payment-layout { grid-template-columns:1fr; } }
+@media(max-width:480px) { .payment-rate-grid { padding:16px; gap:10px; } .payment-rate-card { padding:14px; } .payment-rate-card b { font-size:20px; } }
+@media print {
+ @page { size:80mm auto; margin:4mm; }
+ .receipt-page .sidebar,.receipt-page .topbar,.receipt-page .app-footer,.receipt-page .payment-success,.receipt-page .sidebar-overlay { display:none !important; }
+ .receipt-page,.receipt-page .app-main,.receipt-page .page-content { margin:0 !important; padding:0 !important; background:white !important; min-height:0 !important; }
+ .receipt-page .parking-receipt { width:72mm; max-width:100%; margin:0; padding:0; border:0; box-shadow:none; }
+}
+.payment-methods { display:flex; gap:12px; border:0; padding:0; margin-top:20px; }
+.payment-methods legend { font-size:12px; color:#64748b; margin-bottom:10px; }
+.payment-methods label { display:flex; flex:1; gap:8px; align-items:center; border:1px solid #cbd5e1; padding:12px; border-radius:8px; font-size:13px; cursor:pointer; }
+.payment-methods label:has(input:checked) { background:#fff7ed; border-color:#ea580c; color:#c2410c; }
+.payment-methods input { accent-color:#c2410c; }
+.payment-checkout [hidden] { display:none !important; }
+.payment-methods label:has(input:focus-visible) { outline:3px solid #fb923c; outline-offset:3px; }
+.payment-pay:focus-visible { outline:3px solid #fb923c; outline-offset:4px; }
+.receipt-content { display:grid; grid-template-columns:minmax(0,1fr) minmax(280px,340px); align-items:center; gap:32px; flex:1; padding:20px 34px; }
+.receipt-content .payment-success { width:100%; margin:0; }
+.receipt-content .parking-receipt { margin:0 auto; padding:20px; }
+.receipt-content .payment-success h1 { font-size:26px; }
+.receipt-content .payment-success-change { margin:24px 0; }
+.receipt-content .payment-receipt-actions { gap:10px; }
+@media(min-width:901px) and (max-height:760px) {
+ .receipt-page .topbar { min-height:60px; padding-block:10px; }
+ .receipt-page .app-footer { padding-block:10px; }
+ .receipt-content { padding-block:12px; gap:20px; }
+ .receipt-content .parking-receipt { padding:16px 20px; font-size:11px; }
+ .receipt-content .parking-receipt header i { font-size:24px; margin-bottom:5px; }
+ .receipt-content .parking-receipt h3 { margin:10px 0 6px; padding-top:8px; }
+ .receipt-content .parking-receipt dl { margin-top:10px; padding-top:6px; }
+ .receipt-content .parking-receipt dl div { margin:6px 0; }
+ .receipt-content .parking-receipt footer { margin-top:10px; padding-top:8px; }
+}
+@media(max-width:900px) {
+ .receipt-content { grid-template-columns:1fr; gap:24px; padding:20px; }
+ .receipt-content .payment-success-change { margin:16px 0; }
+}
+@media print {
+ .receipt-page .receipt-content { display:block; }
+ .receipt-page .receipt-content .parking-receipt { margin:0; padding:0; }
+}
+.history-filters { flex-wrap:wrap; align-items:flex-end; }
+.history-date { display:flex; flex-direction:column; gap:6px; color:#64748b; font-size:11px; }
+.history-date input { padding:10px 12px; border:1px solid #d5dce5; border-radius:7px; background:white; color:#334155; min-height:38px; }
+.history-subtotal { display:block; margin-top:6px; color:#64748b; font-size:11px; }
+.store-stat-card .history-stat-amount { font-size:clamp(17px,1.6vw,24px); overflow-wrap:anywhere; }
+.history-receipt-number { display:block; max-width:230px; overflow-wrap:anywhere; font-family:monospace; font-size:11px; margin-bottom:8px; }
+.history-time,.history-amount { white-space:nowrap; }
+.history-amount { font-weight:600; }
+@media screen {
+ .receipt-page .receipt-content { display:flex; align-items:center; justify-content:center; padding:20px 28px; }
+ .receipt-workspace { width:100%; max-width:960px; display:grid; grid-template-columns:minmax(0,1fr) minmax(280px,360px); background:#fff; border:1px solid #e2e8f0; border-radius:18px; overflow:hidden; box-shadow:0 8px 30px #0f172a06; }
+ .receipt-content .payment-success { padding:32px; text-align:left; }
+ .receipt-content .payment-success-icon { width:44px; height:44px; margin-bottom:16px; }
+ .receipt-content .payment-success h1 { font-size:25px; letter-spacing:-.6px; }
+ .receipt-content .payment-success > p { font-size:12px; line-height:1.6; }
+ .receipt-summary { margin:24px 0 0; padding-top:18px; border-top:1px solid #e2e8f0; }
+ .receipt-summary div { display:flex; justify-content:space-between; gap:16px; margin-bottom:12px; font-size:12px; }
+ .receipt-summary dt { color:#64748b; }
+ .receipt-summary dd { color:#334155; font-weight:600; text-align:right; overflow-wrap:anywhere; }
+ .receipt-content .payment-success-change { margin:18px 0 24px; padding:18px 20px; border:1px solid #bbf7d0; border-radius:10px; background:#f0fdf4; }
+ .receipt-content .payment-success-change span { font-size:12px; }
+ .receipt-content .payment-success-change strong { font-size:32px; letter-spacing:-.7px; }
+ .receipt-content .payment-receipt-actions { justify-content:flex-start; align-items:stretch; gap:10px; }
+ .receipt-content .payment-receipt-actions .button { min-height:42px; justify-content:center; flex:1 1 150px; }
+ .receipt-content .payment-receipt-actions .button-subtle { border:1px solid #cbd5e1; background:white; }
+ .receipt-preview { background:#f8fafc; padding:22px; border-left:1px solid #e2e8f0; display:flex; flex-direction:column; justify-content:center; gap:12px; }
+ .receipt-preview-label { display:flex; align-items:center; gap:7px; font-size:11px; color:#64748b; }
+ .receipt-preview-label span { margin-left:auto; }
+ .receipt-content .parking-receipt { max-width:100%; padding:20px 16px; box-shadow:0 3px 12px #0f172a08; }
+}
+@media screen and (min-width:901px) and (max-height:760px) {
+ .receipt-content .payment-success { padding:22px 26px; }
+ .receipt-summary { margin-top:16px; padding-top:14px; }
+ .receipt-summary div { margin-bottom:9px; }
+ .receipt-content .payment-success-change { margin:14px 0 18px; padding:12px 16px; }
+ .receipt-preview { padding:16px; }
+}
+@media screen and (max-width:900px) {
+ .receipt-page .receipt-content { padding:18px; }
+ .receipt-workspace { grid-template-columns:1fr; max-width:520px; }
+ .receipt-content .payment-success { padding:24px; }
+ .receipt-preview { border-left:0; border-top:1px solid #e2e8f0; }
+ .receipt-content .parking-receipt { max-width:320px; }
+}
+@media print {
+ .receipt-workspace,.receipt-preview { display:block; border:0; padding:0; margin:0; background:white; box-shadow:none; }
+ .receipt-preview-label { display:none; }
+}
+.history-table th,.history-table td { padding:10px 14px; vertical-align:middle; }
+.history-table .history-receipt-number { display:inline; margin:0; max-width:none; white-space:nowrap; overflow-wrap:normal; }
+.history-table .store-status { padding:3px 7px; }
+.history-table .store-edit-link { padding:5px 8px; }
+/* Keep data tables compact across management and dashboard pages. */
+.store-table th,.store-table td,
+.transaction-table th,.transaction-table td { padding:10px 14px; vertical-align:middle; }
+.store-table .store-row-icon { width:30px; height:30px; border-radius:7px; font-size:13px; }
+.store-table .user-avatar { width:30px; height:30px; min-width:30px; font-size:11px; }
+.store-table .store-identity-cell { gap:8px; }
+.store-table .store-identity-cell a { margin-bottom:2px; }
+.store-table .user-username,.store-table .user-store-line { margin-top:2px; }
+.store-table .store-zone { margin-top:2px; }
+.store-table .store-resource-count { gap:4px; }
+.store-table .store-status,.transaction-table .paid-badge { padding:3px 7px; }
+.store-table .store-edit-link { padding:5px 8px; }
+.store-table .store-status-action { width:27px; height:27px; }
+.store-table .store-row-actions { gap:6px; }
+.store-table .store-row-actions form { margin:0; }
+.select-control { position:relative; display:inline-flex; min-width:0; vertical-align:middle; }
+.select-native { position:absolute !important; width:1px !important; height:1px !important; padding:0 !important; border:0 !important; opacity:0; pointer-events:none; }
+.select-trigger { display:flex; align-items:center; justify-content:space-between; gap:14px; width:100%; min-height:38px; padding:9px 12px; border:1px solid #cbd5e1; border-radius:7px; color:#334155; background:#fff; font:inherit; font-size:12px; text-align:left; cursor:pointer; }
+.select-trigger > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.select-trigger > i { flex:none; font-size:10px; color:#64748b; transition:transform .15s; }
+.select-trigger[aria-expanded="true"] > i { transform:rotate(180deg); }
+.select-trigger:hover { border-color:#94a3b8; background:#f8fafc; }
+.select-trigger:focus-visible { outline:2px solid #fb923c; outline-offset:2px; }
+.select-trigger[aria-invalid="true"] { border-color:#dc2626; }
+.select-trigger:disabled { opacity:.55; cursor:default; background:#f1f5f9; }
+.select-menu { position:fixed; inset:auto; margin:0; padding:5px; overflow-y:auto; overscroll-behavior:contain; border:1px solid #e2e8f0; border-radius:10px; background:#fff; color:#334155; box-shadow:0 10px 30px #0f172a26; }
+.select-menu [role="option"] { position:relative; padding:9px 32px 9px 11px; border-radius:6px; font-size:12px; line-height:1.5; cursor:pointer; overflow-wrap:anywhere; }
+.select-menu [role="option"]:hover,.select-menu .highlighted { background:#f1f5f9; }
+.select-menu [aria-selected="true"] { color:#9a3412; background:#fff7ed; font-weight:600; }
+.select-menu [aria-selected="true"]::after { content:"?"; position:absolute; right:11px; top:9px; }
+.select-menu [aria-disabled="true"] { opacity:.4; cursor:default; }
+.form-field > .select-control,.store-zone-input .select-control,.rate-form label > .select-control { width:100%; }
+.store-filter-select .select-control { flex:1; }
+.store-filter-select:has(.select-control) { border:0; padding:0; background:transparent; }
+.store-filter-select > i:has(~ .select-control) { display:none; }
+.store-zone-input > i { z-index:1; }
+.store-zone-input .select-trigger { padding-left:36px; }
+/* Shared form styling for management pages and the tariff dialog. */
+.store-form-panel { border-radius:12px; border:1px solid #e2e8f0; box-shadow:0 2px 8px #0f172a03; }
+.store-form-section-heading { background:#fafbfc; border-bottom-color:#e2e8f0; }
+.store-form-body { padding:22px; }
+.store-page .form-field { margin-bottom:20px; }
+.store-page .form-field > label { color:#334155; font-size:12px; font-weight:600; margin-bottom:7px; }
+.store-input,.form-field .select-trigger,.rate-dialog .select-trigger { min-height:42px; border:1px solid #cbd5e1; border-radius:8px; background:#fff; color:#1e293b; padding:10px 12px; font-size:13px; line-height:1.5; transition:border-color .15s,box-shadow .15s; }
+.store-input:hover { border-color:#94a3b8; }
+.store-input:focus { border-color:#ea580c; outline:none; box-shadow:0 0 0 3px #fff0e4; }
+.store-input::placeholder { font-size:12px; color:#94a3b8; }
+.store-input.invalid,.store-input[aria-invalid="true"] { border-color:#dc2626; background:#fffafa; }
+.store-input:disabled,.store-input[readonly] { background:#f8fafc; color:#64748b; }
+textarea.store-input { min-height:90px; line-height:1.7; }
+.store-page .field-hint { color:#64748b; font-size:11px; line-height:1.6; }
+.store-page .field-error { color:#b91c1c; font-size:11px; line-height:1.6; }
+.store-form-actions { padding-top:18px; border-top:1px solid #e2e8f0; }
+.store-form-actions .button { min-height:42px; border-radius:8px; padding:10px 18px; }
+.store-form-actions .button-subtle { background:#fff; border:1px solid #cbd5e1; }
+.store-status-option,.admin-check-card,.assignment-role-choice { border-radius:9px; }
+.store-status-option:has(input:focus-visible),.admin-check-card:has(input:focus-visible),.assignment-role-choice:has(input:focus-visible) { outline:2px solid #fb923c; outline-offset:2px; }
+.store-search:focus-within { border-color:#ea580c; box-shadow:0 0 0 3px #fff0e4; }
+.history-date input { border-radius:8px; }
+.history-date input:focus { border-color:#ea580c; outline:none; box-shadow:0 0 0 3px #fff0e4; }
+.rate-dialog { padding:26px; border-radius:16px; }
+.rate-dialog h2 { padding-bottom:16px; border-bottom:1px solid #e2e8f0; margin-bottom:20px; font-weight:650; color:#1e293b; }
+.rate-dialog .rate-form { gap:18px; }
+.rate-dialog .rate-form > label { color:#334155; font-size:12px; font-weight:600; }
+.rate-dialog .rate-form .store-input { padding:10px 12px; border-radius:8px; font-size:13px; }
+.rate-dialog .rate-actions { width:100%; margin-top:4px; padding-top:18px; border-top:1px solid #e2e8f0; }
+.rate-dialog .rate-actions .button { min-height:40px; border-radius:8px; }
+.rate-dialog .rate-actions .button-subtle { border:1px solid #cbd5e1; background:white; }
+@media(max-width:600px) {
+ .store-form-body { padding:18px; }
+ .store-form-actions .button { flex:1; justify-content:center; }
+ .rate-dialog { padding:20px; max-height:calc(100dvh - 32px); overflow-y:auto; }
+}
+.history-table td:last-child { white-space:nowrap; }
+.history-table td:last-child > .store-row-actions { display:inline-flex; vertical-align:middle; }
+.history-table form[data-cancel-parking] { display:inline-flex; margin-left:6px; vertical-align:middle; }
+.history-table form[data-cancel-parking] button { color:#b91c1c; border-color:#fecaca; }
+.history-table form[data-cancel-parking] button:hover { background:#fef2f2; }
+.activity-device,.activity-reason { display:block; min-width:160px; max-width:300px; overflow-wrap:anywhere; white-space:normal; font-size:11px; line-height:1.6; }
+.activity-device { color:#64748b; }
+.cancellation-heading { display:flex; align-items:center; gap:12px; margin-bottom:16px; }
+.cancellation-dialog .cancellation-heading h2 { border:0; padding:0; margin:0; flex:1; font-size:19px; }
+.cancellation-icon { display:grid; place-items:center; width:38px; height:38px; background:#fef2f2; color:#b91c1c; border-radius:10px; }
+.cancellation-dialog > p { color:#64748b; font-size:12px; line-height:1.7; }
+.cancellation-receipt { display:flex; flex-direction:column; gap:6px; padding:14px; margin:18px 0; background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; font-size:12px; }
+.cancellation-receipt span { color:#64748b; }
+.cancellation-receipt strong { color:#334155; overflow-wrap:anywhere; }
+.cancellation-dialog .form-field label { display:block; margin-bottom:8px; color:#334155; font-size:12px; font-weight:600; }
+.cancellation-dialog .form-field label span { color:#b91c1c; }
+.cancellation-dialog .field-hint { display:block; margin-top:7px; font-size:11px; color:#64748b; }
+.cancellation-confirm { background:#b91c1c; color:white; }
+.cancellation-confirm:hover { background:#991b1b; }
+.cancellation-confirm:disabled { opacity:.6; cursor:wait; }
+.history-receipt-dialog { width:min(430px,calc(100vw - 32px)); max-height:calc(100dvh - 32px); overflow-y:auto; }
+.history-receipt-dialog [data-history-receipt-content] { padding:14px; background:#f8fafc; border-radius:9px; color:#64748b; font-size:12px; }
+.history-receipt-dialog .parking-receipt { margin:0 auto; max-width:100%; padding:20px 16px; }
+.history-receipt-dialog .rate-actions { padding-top:18px; margin-top:18px; border-top:1px solid #e2e8f0; }
+@media print {
+ body.history-receipt-print .sidebar,body.history-receipt-print .topbar,body.history-receipt-print .app-footer,
+ body.history-receipt-print .page-content > :not(#history-receipt-dialog) { display:none !important; }
+ body.history-receipt-print,body.history-receipt-print .app-main,body.history-receipt-print .page-content { margin:0 !important; padding:0 !important; min-height:0; background:white; }
+ body.history-receipt-print #history-receipt-dialog { position:static; display:block; width:72mm; max-width:100%; max-height:none; height:auto; overflow:visible; margin:0; padding:0; border:0; box-shadow:none; }
+ body.history-receipt-print #history-receipt-dialog::backdrop { background:transparent; }
+ body.history-receipt-print #history-receipt-dialog .cancellation-heading,
+ body.history-receipt-print #history-receipt-dialog .rate-actions { display:none; }
+ body.history-receipt-print #history-receipt-dialog [data-history-receipt-content] { padding:0; background:white; }
+ body.history-receipt-print #history-receipt-dialog .parking-receipt { width:100%; max-width:100%; padding:0; margin:0; border:0; box-shadow:none; }
+}
+.rate-dialog .cancellation-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:18px; }
+.rate-dialog .cancellation-heading h2 { flex:1; min-width:0; margin:0; padding:0; border:0; font-size:19px; line-height:1.4; }
+.rate-dialog .cancellation-heading .icon-button { flex:0 0 32px; width:32px; height:32px; margin:0 0 0 auto; align-self:center; cursor:pointer; }
+.rate-dialog .cancellation-heading .icon-button:hover { background:#f1f5f9; color:#0f172a; }
+.activity-dialog { width:min(1100px,calc(100vw - 40px)); max-height:calc(100dvh - 40px); overflow-y:auto; }
+.activity-dialog [data-activity-container] { color:#475569; font-size:12px; }
+.activity-dialog .page-heading { margin-bottom:16px; padding:14px 16px; border:1px solid #e2e8f0; border-radius:9px; background:#f8fafc; }
+.activity-dialog .page-heading strong { font-size:14px; color:#1e293b; }
+.activity-dialog .page-heading p { margin-top:4px; font-size:12px; }
+.activity-dialog .rate-actions { margin-top:18px; padding-top:16px; border-top:1px solid #e2e8f0; }
+.history-table form[data-cancel-parking] button { color:#fff; background:#b91c1c; border-color:#b91c1c; }
+.history-table form[data-cancel-parking] button:hover { color:#fff; background:#991b1b; border-color:#991b1b; }
+.history-table form[data-cancel-parking] button:focus-visible { outline:2px solid #b91c1c; outline-offset:3px; }

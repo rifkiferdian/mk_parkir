@@ -1,0 +1,158 @@
+package parking
+
+import (
+	"github.com/gin-gonic/gin"
+	"mk_parkir_v2/internal/http/response"
+	"net/url"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type History struct {
+	RateID                       uint64
+	Rates                        []Rate
+	Items                        []Receipt
+	Query, Start, End, Method    string
+	Total, Page, Pages, From, To int
+	Revenue, Cash, Noncash       int64
+	Previous, Next               string
+}
+
+func (h *Handler) History(c *gin.Context) {
+	actor := response.Identity(c)
+	if actor.Store == nil {
+		h.Render.Error(c, 400, "Pilih store terlebih dahulu.")
+		return
+	}
+	loc, err := time.LoadLocation(actor.Store.Timezone)
+	if err != nil {
+		loc = time.UTC
+	}
+	list := History{Query: strings.TrimSpace(c.Query("q")), Start: c.Query("start"), End: c.Query("end"), Method: c.Query("method")}
+	if len([]rune(list.Query)) > 100 {
+		list.Query = string([]rune(list.Query)[:100])
+	}
+	if list.Method != "cash" && list.Method != "noncash" {
+		list.Method = ""
+	}
+	if value := c.Query("rate_id"); value != "" {
+		list.RateID, err = strconv.ParseUint(value, 10, 64)
+		if err != nil {
+			h.Render.Error(c, 400, "Jenis tarif tidak valid.")
+			return
+		}
+	}
+	rateRows, err := h.DB.QueryContext(c.Request.Context(), "SELECT id,name FROM parking_rates WHERE store_id=? ORDER BY name,id", actor.Store.ID)
+	if err != nil {
+		h.Render.ServerError(c, err)
+		return
+	}
+	for rateRows.Next() {
+		var rate Rate
+		if err = rateRows.Scan(&rate.ID, &rate.Name); err != nil {
+			rateRows.Close()
+			h.Render.ServerError(c, err)
+			return
+		}
+		list.Rates = append(list.Rates, rate)
+	}
+	err = rateRows.Err()
+	rateRows.Close()
+	if err != nil {
+		h.Render.ServerError(c, err)
+		return
+	}
+	where := "store_id=?"
+	args := []any{actor.Store.ID}
+	if list.RateID > 0 {
+		where += " AND parking_rate_id=?"
+		args = append(args, list.RateID)
+	}
+	if list.Query != "" {
+		where += " AND (receipt_number LIKE ? OR cashier_name_snapshot LIKE ? OR parking_rate_name_snapshot LIKE ? OR CONCAT(store_code_snapshot,'-',DATE_FORMAT(paid_at,'%y%m%d'),'-',LPAD(id,GREATEST(6,CHAR_LENGTH(id)),'0')) LIKE ?)"
+		q := "%" + list.Query + "%"
+		args = append(args, q, q, q, q)
+	}
+	var start, end time.Time
+	if list.Start != "" {
+		start, err = time.ParseInLocation("2006-01-02", list.Start, loc)
+		if err != nil {
+			h.Render.Error(c, 400, "Tanggal awal tidak valid.")
+			return
+		}
+		where += " AND paid_at>=?"
+		args = append(args, start.UTC())
+	}
+	if list.End != "" {
+		end, err = time.ParseInLocation("2006-01-02", list.End, loc)
+		if err != nil {
+			h.Render.Error(c, 400, "Tanggal akhir tidak valid.")
+			return
+		}
+		where += " AND paid_at<?"
+		args = append(args, end.AddDate(0, 0, 1).UTC())
+	}
+	if !start.IsZero() && !end.IsZero() && end.Before(start) {
+		h.Render.Error(c, 400, "Tanggal akhir harus sama atau setelah tanggal awal.")
+		return
+	}
+	if list.Method != "" {
+		where += " AND payment_method=?"
+		args = append(args, list.Method)
+	}
+	err = h.DB.QueryRowContext(c.Request.Context(), "SELECT COUNT(*),COALESCE(SUM(CASE WHEN status='paid' THEN amount_rupiah ELSE 0 END),0),COALESCE(SUM(CASE WHEN status='paid' AND payment_method='cash' THEN amount_rupiah ELSE 0 END),0),COALESCE(SUM(CASE WHEN status='paid' AND payment_method='noncash' THEN amount_rupiah ELSE 0 END),0) FROM parking_transactions WHERE "+where, args...).Scan(&list.Total, &list.Revenue, &list.Cash, &list.Noncash)
+	if err != nil {
+		h.Render.ServerError(c, err)
+		return
+	}
+	list.Pages = (list.Total + 19) / 20
+	if list.Pages < 1 {
+		list.Pages = 1
+	}
+	list.Page, _ = strconv.Atoi(c.Query("page"))
+	if list.Page < 1 {
+		list.Page = 1
+	}
+	if list.Page > list.Pages {
+		list.Page = list.Pages
+	}
+	offset := (list.Page - 1) * 20
+	queryArgs := append(append([]any{}, args...), offset)
+	rows, err := h.DB.QueryContext(c.Request.Context(), "SELECT id,receipt_number,parking_rate_name_snapshot,cashier_name_snapshot,paid_at,amount_rupiah,payment_method,store_code_snapshot,status,cancellation_reason FROM parking_transactions WHERE "+where+" ORDER BY paid_at DESC,id DESC LIMIT 20 OFFSET ?", queryArgs...)
+	if err != nil {
+		h.Render.ServerError(c, err)
+		return
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var r Receipt
+		var paid time.Time
+		if err = rows.Scan(&r.ID, &r.Number, &r.Rate, &r.Cashier, &paid, &r.Amount, &r.Method, &r.StoreCode, &r.Status, &r.Reason); err != nil {
+			h.Render.ServerError(c, err)
+			return
+		}
+		r.Time = paid.In(loc).Format("02/01/2006 15:04:05")
+		r.Number = displayNumber(r.Number, r.StoreCode, r.ID, paid)
+		list.Items = append(list.Items, r)
+	}
+	if err = rows.Err(); err != nil {
+		h.Render.ServerError(c, err)
+		return
+	}
+	if list.Total > 0 {
+		list.From = offset + 1
+		list.To = offset + len(list.Items)
+	}
+	link := func(page int) string {
+		v := url.Values{"q": {list.Query}, "start": {list.Start}, "end": {list.End}, "method": {list.Method}, "page": {strconv.Itoa(page)}, "rate_id": {strconv.FormatUint(list.RateID, 10)}}
+		return "/parking?" + v.Encode()
+	}
+	if list.Page > 1 {
+		list.Previous = link(list.Page - 1)
+	}
+	if list.Page < list.Pages {
+		list.Next = link(list.Page + 1)
+	}
+	h.Render.HTML(c, 200, "parking-history", gin.H{"Title": "Riwayat Transaksi", "List": list, "Cancelled": c.Query("cancelled") == "1"})
+}

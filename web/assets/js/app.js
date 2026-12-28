@@ -162,6 +162,9 @@ document.querySelectorAll('[data-edit-rate]').forEach((button) => {
     const form = rateEditor.querySelector('form');
     for (const field of ['id', 'name', 'amount', 'active', 'version', 'icon']) {
       form.elements.namedItem(field).value = button.dataset[field];
+      if (form.elements.namedItem(field) instanceof HTMLSelectElement) {
+        form.elements.namedItem(field).dispatchEvent(new Event("change", {bubbles:true}));
+      }
     }
     rateEditor.showModal();
   });
@@ -189,3 +192,371 @@ document.querySelectorAll('[data-edit-rate]').forEach((button) => {
     rateEditor.querySelector('[data-rate-title]').textContent = 'Edit tarif parkir';
   });
 });
+const paymentForm = document.querySelector('[data-parking-payment]');
+if (paymentForm) {
+  const cashInput = paymentForm.elements.namedItem('cash_display');
+  const cashValue = paymentForm.elements.namedItem('cash');
+  const rates = [...paymentForm.querySelectorAll('[name="rate_id"]')];
+  const payButton = paymentForm.querySelector('[data-pay-button]');
+  const money = (value) => 'Rp ' + new Intl.NumberFormat('id-ID').format(value);
+  let submitting = false;
+  function updatePayment() {
+    const selected = rates.find((rate) => rate.checked);
+    const amount = Number(selected?.dataset.amount || 0);
+    const noncash = paymentForm.elements.namedItem('payment_method').value === 'noncash';
+    cashInput.disabled = noncash;
+    paymentForm.querySelector('[data-cash-section]').hidden = noncash;
+    paymentForm.querySelector('[data-noncash-note]').hidden = !noncash;
+    paymentForm.querySelector('.payment-change').hidden = noncash;
+    const digits = cashInput.value.replaceAll('.', '');
+    const cash = noncash ? amount : Number(digits || 0);
+    cashValue.value = noncash ? String(amount) : digits;
+    paymentForm.querySelector('[data-quoted-amount]').value = String(amount);
+    paymentForm.querySelector('[data-payment-total]').textContent = money(amount);
+    paymentForm.querySelector('[data-change-label]').textContent = cash < amount ? 'Uang kurang' : 'Kembalian';
+    paymentForm.querySelector('[data-payment-change]').textContent = money(Math.abs(cash - amount));
+    paymentForm.querySelector('.payment-change').classList.toggle('insufficient', cash < amount);
+    payButton.disabled = submitting || !selected || (!noncash && (cashInput.value === '' || !Number.isSafeInteger(cash) || cash < amount));
+    cashInput.setCustomValidity(!noncash && cashInput.value !== '' && (!Number.isSafeInteger(cash) || cash < amount) ? 'Uang diterima harus berupa rupiah bulat dan cukup untuk membayar tarif.' : '');
+  }
+  function focusPayment() {
+    if (cashInput.disabled) { payButton.focus(); return; }
+    cashInput.focus(); cashInput.select();
+  }
+  function exactCash() {
+    if (cashInput.disabled) { payButton.focus(); return; }
+    cashInput.value = new Intl.NumberFormat('id-ID').format(Number(rates.find((rate) => rate.checked)?.dataset.amount || 0));
+    updatePayment();
+    cashInput.focus();
+    cashInput.select();
+  }
+  function focusMethod() {
+    paymentForm.querySelector('[name="payment_method"]:checked').focus();
+  }
+  paymentForm.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || event.isComposing) return;
+    if (event.target.matches('[name="rate_id"]')) {
+      event.preventDefault();
+      focusMethod();
+    } else if (event.target.matches('[name="payment_method"]')) {
+      event.preventDefault();
+      focusPayment();
+    } else if (event.target === cashInput) {
+      event.preventDefault();
+      updatePayment();
+      if (!payButton.disabled && paymentForm.reportValidity()) paymentForm.requestSubmit(payButton);
+      else cashInput.reportValidity();
+    }
+  });
+  cashInput.addEventListener('input', () => {
+    const position = cashInput.selectionStart ?? cashInput.value.length;
+    const digitsBefore = cashInput.value.slice(0, position).replace(/[^0-9]/g, '').length;
+    const digits = cashInput.value.replace(/[^0-9]/g, '').replace(/^0+(?=[0-9])/, '');
+    cashInput.value = digits.replace(/([0-9])(?=([0-9]{3})+$)/g, "$1.");
+    let caret = 0;
+    let count = 0;
+    while (caret < cashInput.value.length && count < digitsBefore) {
+      if (/[0-9]/.test(cashInput.value[caret])) count++;
+      caret++;
+    }
+    cashInput.setSelectionRange(caret, caret);
+  });
+  paymentForm.addEventListener('input', updatePayment);
+  paymentForm.addEventListener('change', updatePayment);
+  paymentForm.querySelector('[data-exact-cash]').addEventListener('click', exactCash);
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.metaKey) return;
+    if (event.altKey && /^[1-9]$/.test(event.key)) {
+      const rate = rates[Number(event.key) - 1];
+      if (rate) { event.preventDefault(); rate.checked = true; updatePayment(); rate.focus(); }
+    }
+    if (event.key === 'F2') { event.preventDefault(); focusPayment(); }
+    if (event.key === 'F4') { event.preventDefault(); exactCash(); }
+  });
+  paymentForm.addEventListener('submit', (event) => {
+    if (submitting || payButton.disabled) { event.preventDefault(); return; }
+    submitting = true;
+    payButton.disabled = true;
+    payButton.textContent = 'Menyimpan pembayaran�';
+  });
+  window.addEventListener('pageshow', () => { submitting = false; payButton.innerHTML = 'Bayar sekarang <kbd>Enter</kbd>'; updatePayment(); });
+  updatePayment();
+}
+const printReceipt = document.querySelector('[data-print-receipt]');
+if (printReceipt) {
+  printReceipt.addEventListener('click', () => window.print());
+  document.addEventListener('keydown', (event) => {
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    if (event.key === 'F8') { event.preventDefault(); window.print(); }
+    if (event.key === 'Enter' && event.target !== printReceipt) { event.preventDefault(); window.location.assign(document.querySelector('[data-next-payment]').getAttribute('href')); }
+  });
+}
+// Enhance single-choice fields while preserving native form values and validation.
+document.querySelectorAll('select:not([multiple])').forEach((select, index) => {
+  if (!('showPopover' in HTMLElement.prototype)) return;
+  const wrapper = document.createElement('span');
+  wrapper.className = 'select-control';
+  select.before(wrapper);
+  wrapper.append(select);
+  select.classList.add('select-native');
+  select.tabIndex = -1;
+
+  const trigger = document.createElement('button');
+  trigger.type = 'button';
+  trigger.className = 'select-trigger';
+  trigger.setAttribute('role', 'combobox');
+  trigger.setAttribute('aria-haspopup', 'listbox');
+  trigger.setAttribute('aria-expanded', 'false');
+  const text = document.createElement('span');
+  const chevron = document.createElement('i');
+  chevron.className = 'fa-solid fa-chevron-down';
+  chevron.setAttribute('aria-hidden', 'true');
+  trigger.append(text, chevron);
+  wrapper.append(trigger);
+
+  const menu = document.createElement('div');
+  menu.className = 'select-menu';
+  menu.id = 'select-options-' + index;
+  menu.setAttribute('popover', 'auto');
+  menu.setAttribute('role', 'listbox');
+  trigger.setAttribute('aria-controls', menu.id);
+  wrapper.append(menu);
+  const labels = [...select.labels].map((label) => [...label.childNodes]
+    .filter((node) => node !== select && node !== wrapper)
+    .map((node) => node.textContent).join('').trim()).filter(Boolean).join(' ');
+  trigger.setAttribute('aria-label', labels || select.getAttribute('aria-label') || select.name);
+  if (select.getAttribute('aria-describedby')) trigger.setAttribute('aria-describedby', select.getAttribute('aria-describedby'));
+
+  let active = select.selectedIndex;
+  let search = '';
+  let searchTimer;
+  function sync() {
+    text.textContent = select.selectedOptions[0]?.textContent || 'Pilih';
+    trigger.disabled = select.disabled;
+    trigger.setAttribute('aria-required', String(select.required));
+    trigger.setAttribute('aria-invalid', select.getAttribute('aria-invalid') || 'false');
+    wrapper.style.minWidth = select.classList.contains('store-input') ? '100%' : '';
+  }
+  function highlight() {
+    [...menu.children].forEach((option, i) => {
+      option.classList.toggle('highlighted', i === active);
+      option.setAttribute('aria-selected', String(i === select.selectedIndex));
+    });
+    const current = menu.children[active];
+    if (current) {
+      trigger.setAttribute('aria-activedescendant', current.id);
+      current.scrollIntoView({block: 'nearest'});
+    }
+  }
+  function choose(i) {
+    if (!select.options[i] || select.options[i].disabled) return;
+    select.selectedIndex = i;
+    select.dispatchEvent(new Event('input', {bubbles: true}));
+    select.dispatchEvent(new Event('change', {bubbles: true}));
+    sync();
+    menu.hidePopover();
+    trigger.focus();
+  }
+  function position() {
+    const rect = trigger.getBoundingClientRect();
+    const below = window.innerHeight - rect.bottom - 12;
+    const above = rect.top - 12;
+    const up = below < 180 && above > below;
+    menu.style.width = Math.min(Math.max(rect.width, 180), window.innerWidth - 24) + 'px';
+    menu.style.maxHeight = Math.max(60, Math.min(280, up ? above : below)) + 'px';
+    menu.style.left = Math.max(12, Math.min(rect.left, window.innerWidth - parseFloat(menu.style.width) - 12)) + 'px';
+    menu.style.top = up ? 'auto' : (rect.bottom + 6) + 'px';
+    menu.style.bottom = up ? (window.innerHeight - rect.top + 6) + 'px' : 'auto';
+  }
+  function open() {
+    sync();
+    menu.replaceChildren();
+    [...select.options].forEach((option, i) => {
+      const row = document.createElement('div');
+      row.id = menu.id + '-' + i;
+      row.setAttribute('role', 'option');
+      row.setAttribute('aria-disabled', String(option.disabled));
+      row.textContent = option.textContent;
+      row.addEventListener('mousedown', (event) => event.preventDefault());
+      row.addEventListener('click', () => choose(i));
+      menu.append(row);
+    });
+    active = select.selectedIndex;
+    position();
+    menu.showPopover();
+    trigger.setAttribute('aria-expanded', 'true');
+    highlight();
+  }
+  trigger.addEventListener('click', () => {
+    if (menu.matches(':popover-open')) menu.hidePopover();
+    else open();
+  });
+  menu.addEventListener('toggle', () => {
+    trigger.setAttribute('aria-expanded', String(menu.matches(':popover-open')));
+    if (!menu.matches(':popover-open')) trigger.removeAttribute('aria-activedescendant');
+  });
+  trigger.addEventListener('keydown', (event) => {
+    const keys = ['ArrowDown', 'ArrowUp', 'Home', 'End', 'Enter', ' ', 'Escape', 'Tab'];
+    if (!keys.includes(event.key) && (event.key.length !== 1 || event.ctrlKey || event.metaKey || event.altKey)) return;
+    if (event.key === 'Tab' || event.key === 'Escape') {
+      if (menu.matches(':popover-open')) menu.hidePopover();
+      return;
+    }
+    event.preventDefault();
+    if (!menu.matches(':popover-open')) { open(); if (event.key === 'Enter' || event.key === ' ') return; }
+    const enabled = [...select.options].map((option, i) => option.disabled ? -1 : i).filter((i) => i >= 0);
+    if (event.key === 'Enter' || event.key === ' ') { choose(active); return; }
+    if (event.key === 'Home') active = enabled[0];
+    else if (event.key === 'End') active = enabled.at(-1);
+    else if (event.key === 'ArrowDown') active = enabled[(enabled.indexOf(active) + 1) % enabled.length];
+    else if (event.key === 'ArrowUp') active = enabled[(enabled.indexOf(active) - 1 + enabled.length) % enabled.length];
+    else {
+      search += event.key.toLocaleLowerCase();
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => { search = ''; }, 700);
+      const match = enabled.find((i) => select.options[i].textContent.trim().toLocaleLowerCase().startsWith(search));
+      if (match !== undefined) active = match;
+    }
+    highlight();
+  });
+  select.addEventListener('change', sync);
+  select.addEventListener('invalid', (event) => {
+    event.preventDefault();
+    trigger.setAttribute('aria-invalid', 'true');
+    trigger.focus();
+  });
+  select.form?.addEventListener('reset', () => queueMicrotask(sync));
+  select.labels.forEach((label) => {
+    if (label.htmlFor) label.addEventListener('click', (event) => {
+      if (event.target === label) { event.preventDefault(); trigger.focus(); }
+    });
+  });
+  new MutationObserver(sync).observe(select, {attributes: true, childList: true, subtree: true});
+  window.addEventListener('resize', () => { if (menu.matches(':popover-open')) position(); });
+  document.addEventListener('scroll', () => { if (menu.matches(':popover-open')) position(); }, true);
+  sync();
+});
+const cancellationDialog = document.querySelector('#cancellation-dialog');
+if (cancellationDialog) {
+  const cancellationForm = cancellationDialog.querySelector('[data-cancellation-form]');
+  const reasonInput = cancellationForm.elements.namedItem('reason');
+  const confirmButton = cancellationForm.querySelector('[type="submit"]');
+  let sourceButton;
+  document.querySelectorAll('[data-cancel-parking]').forEach((form) => {
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      sourceButton = event.submitter || form.querySelector('button');
+      cancellationForm.reset();
+      reasonInput.setCustomValidity('');
+      cancellationForm.action = form.action;
+      cancellationDialog.querySelector('[data-cancellation-receipt]').textContent = form.dataset.receipt;
+      confirmButton.disabled = false;
+      confirmButton.textContent = 'Batalkan transaksi';
+      cancellationDialog.showModal();
+    });
+  });
+  cancellationDialog.querySelectorAll('[data-close-cancellation]').forEach((button) => {
+    button.addEventListener('click', () => cancellationDialog.close());
+  });
+  cancellationDialog.addEventListener('close', () => sourceButton?.focus());
+  reasonInput.addEventListener('input', () => reasonInput.setCustomValidity(''));
+  cancellationForm.addEventListener('submit', (event) => {
+    reasonInput.value = reasonInput.value.trim();
+    if (!reasonInput.value) {
+      event.preventDefault();
+      reasonInput.setCustomValidity('Alasan pembatalan wajib diisi.');
+      reasonInput.reportValidity();
+      return;
+    }
+    confirmButton.disabled = true;
+    confirmButton.textContent = 'Membatalkan...';
+  });
+}const historyReceiptDialog = document.querySelector('#history-receipt-dialog');
+if (historyReceiptDialog) {
+  const receiptContent = historyReceiptDialog.querySelector('[data-history-receipt-content]');
+  const printButton = historyReceiptDialog.querySelector('[data-print-history-receipt]');
+  let receiptRequest;
+  let receiptSource;
+  document.querySelectorAll('[data-receipt-preview]').forEach((link) => {
+    link.addEventListener('click', async (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      receiptRequest?.abort();
+      const request = new AbortController();
+      receiptRequest = request;
+      receiptSource = link;
+      receiptContent.textContent = 'Memuat struk...';
+      printButton.disabled = true;
+      historyReceiptDialog.showModal();
+      try {
+        const url = new URL(link.href);
+        url.searchParams.set('preview', '1');
+        const result = await fetch(url, {signal: request.signal});
+        if (!result.ok || result.redirected) throw new Error('Struk belum dapat dimuat. Tutup modal lalu coba kembali.');
+        const markup = await result.text();
+        if (request.signal.aborted) return;
+        const documentContent = new DOMParser().parseFromString(markup, 'text/html');
+        const paper = documentContent.querySelector('.parking-receipt');
+        if (!paper) throw new Error('Struk belum dapat dimuat. Tutup modal lalu coba kembali.');
+        receiptContent.replaceChildren(paper);
+        printButton.disabled = false;
+        printButton.focus();
+      } catch (error) {
+        if (error.name !== 'AbortError') receiptContent.textContent = 'Struk belum dapat dimuat. Tutup modal lalu coba kembali.';
+      }
+    });
+  });
+  historyReceiptDialog.querySelectorAll('[data-close-history-receipt]').forEach((button) => {
+    button.addEventListener('click', () => historyReceiptDialog.close());
+  });
+  historyReceiptDialog.addEventListener('close', () => {
+    receiptRequest?.abort();
+    document.body.classList.remove('history-receipt-print');
+    receiptSource?.focus({preventScroll: true});
+  });
+  function printHistoryReceipt() {
+    if (printButton.disabled) return;
+    document.body.classList.add('history-receipt-print');
+    window.print();
+  }
+  printButton.addEventListener('click', printHistoryReceipt);
+  historyReceiptDialog.addEventListener('keydown', (event) => {
+    if (event.key === 'F8') { event.preventDefault(); printHistoryReceipt(); }
+  });
+  window.addEventListener('afterprint', () => document.body.classList.remove('history-receipt-print'));
+}
+const activityDialog = document.querySelector('#activity-dialog');
+if (activityDialog) {
+  const container = activityDialog.querySelector('[data-activity-container]');
+  let controller;
+  let source;
+  document.querySelectorAll('[data-open-activity]').forEach((link) => {
+    link.addEventListener('click', async (event) => {
+      event.preventDefault();
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      source = link;
+      container.textContent = 'Memuat aktivitas...';
+      activityDialog.showModal();
+      try {
+        const result = await fetch(link.href, {signal: request.signal});
+        if (!result.ok || result.redirected) throw new Error('Activity unavailable');
+        const markup = await result.text();
+        if (request.signal.aborted) return;
+        const detail = new DOMParser().parseFromString(markup, 'text/html').querySelector('[data-activity-detail]');
+        if (!detail) throw new Error('Activity unavailable');
+        container.replaceChildren(detail);
+      } catch (error) {
+        if (error.name !== 'AbortError') container.textContent = 'Aktivitas belum dapat dimuat. Tutup modal lalu coba kembali.';
+      }
+    });
+  });
+  activityDialog.querySelectorAll('[data-close-activity]').forEach((button) => {
+    button.addEventListener('click', () => activityDialog.close());
+  });
+  activityDialog.addEventListener('close', () => {
+    controller?.abort();
+    source?.focus({preventScroll: true});
+  });
+}
