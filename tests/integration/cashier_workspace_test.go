@@ -2,6 +2,7 @@ package integration
 
 import (
 	"bytes"
+	"fmt"
 	"github.com/xuri/excelize/v2"
 	"golang.org/x/crypto/bcrypt"
 	"io"
@@ -116,6 +117,37 @@ func TestCashierWorkspaceAndOwnTransactions(t *testing.T) {
 	rows, err := book.GetRows("Riwayat 1")
 	if err != nil || len(rows) != 2 || rows[1][1] != "OWN-RECEIPT" {
 		t.Fatalf("cashier export leaked: %+v %v", rows, err)
+	}
+	for i := 1; i <= 6; i++ {
+		exec("INSERT INTO parking_transactions(store_id,cashier_id,parking_rate_id,receipt_number,idempotency_key,amount_rupiah,status,paid_at,store_code_snapshot,store_name_snapshot,store_address_snapshot,store_timezone_snapshot,cashier_name_snapshot,parking_rate_name_snapshot,shift_id) VALUES(1,1,1,?,?,2000,'paid','2026-12-30 10:00:00','MK1','Store satu','Alamat','Asia/Jakarta','Kasir satu','Motor',1)", fmt.Sprintf("RECENT-%d", i), fmt.Sprintf("recent-%d", i))
+	}
+	exec("INSERT INTO cashier_shifts(id,store_id,cashier_id,cashier_name,status,opening_cash,counted_cash,closed_at) VALUES(2,1,1,'Kasir satu','closed',0,0,UTC_TIMESTAMP(6))")
+	exec("INSERT INTO parking_transactions(store_id,cashier_id,parking_rate_id,receipt_number,idempotency_key,amount_rupiah,status,paid_at,store_code_snapshot,store_name_snapshot,store_address_snapshot,store_timezone_snapshot,cashier_name_snapshot,parking_rate_name_snapshot,shift_id) VALUES(1,1,1,'OLD-SHIFT','old-shift',2000,'paid','2099-12-30 10:00:00','MK1','Store satu','Alamat','Asia/Jakarta','Kasir satu','Motor',2)")
+	status, _, body = request("GET", "/parking/new", nil)
+	if status != 200 || bytes.Count(body, []byte("data-receipt-preview")) != 5 || bytes.Contains(body, []byte("RECENT-1")) || bytes.Contains(body, []byte("OLD-SHIFT")) || bytes.Contains(body, []byte("OTHER-RECEIPT")) {
+		t.Fatalf("invalid POS recent scope or limit: %d %s", status, body)
+	}
+	if bytes.Index(body, []byte("RECENT-6")) > bytes.Index(body, []byte("RECENT-5")) {
+		t.Fatal("recent transactions not ordered newest first")
+	}
+	status, _, body = request("GET", "/parking/receipts/1?preview=1", nil)
+	if status != 200 || !bytes.Contains(body, []byte("OWN-RECEIPT")) || bytes.Contains(body, []byte("<!doctype")) {
+		t.Fatal("POS receipt preview is not a partial")
+	}
+	exec("UPDATE parking_rates SET is_active=0 WHERE id=1")
+	status, _, body = request("GET", "/parking/new", nil)
+	if status != 200 || !bytes.Contains(body, []byte("RECENT-6")) {
+		t.Fatal("recent receipts disappeared when tariffs became inactive")
+	}
+	exec("UPDATE parking_rates SET is_active=1 WHERE id=1")
+	exec("DELETE rp FROM role_permissions rp JOIN roles r ON r.id=rp.role_id JOIN permissions p ON p.id=rp.permission_id WHERE r.name='kasir' AND p.name='parking.receipt.print'")
+	status, _, _ = request("GET", "/parking/receipts/1?preview=1", nil)
+	if status != 403 {
+		t.Fatal("receipt preview accepted without print permission")
+	}
+	status, _, body = request("GET", "/parking/new", nil)
+	if status != 200 || bytes.Contains(body, []byte("data-receipt-preview")) {
+		t.Fatal("print buttons visible without permission")
 	}
 	status, _, _ = request("GET", "/users", nil)
 	if status != 403 {

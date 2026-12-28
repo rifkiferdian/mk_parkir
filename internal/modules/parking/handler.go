@@ -102,11 +102,20 @@ func (h *Handler) page(c *gin.Context, status int, message string) {
 		}
 		shiftStarted = shiftOpened.In(loc).Format("15:04")
 	}
+	loc, e := time.LoadLocation(actor.Store.Timezone)
+	if e != nil {
+		loc = time.UTC
+	}
+	recent, err := h.recentTransactions(c.Request.Context(), actor.Store.ID, actor.User.ID, shiftID, loc)
+	if err != nil {
+		h.Render.ServerError(c, err)
+		return
+	}
 	title := "Pembayaran Parkir"
 	if actor.CashierMode() {
 		title = "POS Parkir"
 	}
-	h.Render.HTML(c, status, "parking-payment", gin.H{"Title": title, "ShiftStarted": shiftStarted, "ShiftSales": shiftSales, "ShiftTransactions": shiftTransactions, "Rates": rates, "Key": key, "ShiftID": shiftID, "Error": message})
+	h.Render.HTML(c, status, "parking-payment", gin.H{"Title": title, "Recent": recent, "ShiftStarted": shiftStarted, "ShiftSales": shiftSales, "ShiftTransactions": shiftTransactions, "Rates": rates, "Key": key, "ShiftID": shiftID, "Error": message})
 }
 func (h *Handler) Pay(c *gin.Context) {
 	actor := response.Identity(c)
@@ -258,7 +267,11 @@ func (h *Handler) Receipt(c *gin.Context) {
 		h.Render.ServerError(c, err)
 		return
 	}
-	if history && c.Query("preview") == "1" {
+	if c.Query("preview") == "1" {
+		if !actor.Can("parking.receipt.print") {
+			h.Render.Error(c, 403, "Anda belum memiliki izin mencetak ulang struk.")
+			return
+		}
 		h.Render.HTML(c, 200, "receipt-preview", gin.H{"Receipt": r})
 		return
 	}

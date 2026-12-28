@@ -71,7 +71,7 @@ func TestMigrationsMariaDB(t *testing.T) {
 	if err := m.Up(); !errors.Is(err, migrate.ErrNoChange) {
 		t.Fatalf("up ulang: %v", err)
 	}
-	for table, expected := range map[string]int{"roles": 4, "permissions": 15, "role_permissions": 43} {
+	for table, expected := range map[string]int{"roles": 4, "permissions": 16, "role_permissions": 46} {
 		var count int
 		if err := db.QueryRow("SELECT COUNT(*) FROM " + table).Scan(&count); err != nil {
 			t.Fatal(err)

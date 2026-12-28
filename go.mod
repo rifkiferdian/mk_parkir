@@ -7,8 +7,10 @@ require (
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/golang-migrate/migrate/v4 v4.20.1
 	github.com/joho/godotenv v1.5.1
+	github.com/phpdave11/gofpdf v1.4.3
 	github.com/xuri/excelize/v2 v2.11.1
 	golang.org/x/crypto v0.60.0
+	golang.org/x/image v0.44.0
 )
 
 require (

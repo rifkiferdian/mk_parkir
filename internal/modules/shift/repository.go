@@ -39,7 +39,7 @@ func (s *Service) Get(ctx context.Context, actor *access.Identity, id uint64) (S
 	}
 	where := "s.id=? AND s.store_id=?"
 	args := []any{id, actor.Store.ID}
-	if !actor.Can("shifts.approve") {
+	if !actor.Can("shifts.approve") && !actor.Can("shifts.print") {
 		where += " AND s.cashier_id=?"
 		args = append(args, actor.User.ID)
 	}
@@ -78,7 +78,7 @@ func (s *Service) List(ctx context.Context, actor *access.Identity, page int) (L
 	}
 	where := "s.store_id=?"
 	args := []any{actor.Store.ID}
-	if !actor.Can("shifts.approve") {
+	if !actor.Can("shifts.approve") && !actor.Can("shifts.print") {
 		where += " AND s.cashier_id=?"
 		args = append(args, actor.User.ID)
 	}

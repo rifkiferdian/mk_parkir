@@ -63,3 +63,10 @@
   <div class="cashier-header-account">{{template "store-switcher" .}}{{template "profile-dropdown" .}}</div>
 </header>
 {{end}}
+{{define "receipt-dialog"}}{{if .Identity.Can "parking.receipt.print"}}
+<dialog id="history-receipt-dialog" class="rate-dialog history-receipt-dialog" aria-labelledby="history-receipt-title">
+  <div class="cancellation-heading"><h2 id="history-receipt-title">Struk pembayaran</h2><button type="button" class="icon-button" data-close-history-receipt aria-label="Tutup pratinjau struk"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></div>
+  <div data-history-receipt-content aria-live="polite"></div>
+  <div class="rate-actions"><button type="button" class="button button-subtle" data-close-history-receipt>Tutup</button><button type="button" class="button button-primary" data-print-history-receipt disabled><i class="fa-solid fa-print" aria-hidden="true"></i> Cetak struk <kbd>F8</kbd></button></div>
+</dialog>
+{{end}}{{end}}

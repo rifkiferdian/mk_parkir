@@ -47,7 +47,7 @@ type PermissionInput struct {
 	Version           int64
 }
 
-var systemPermissions = map[string]bool{"dashboard.view": true, "parking.view": true, "parking.pay": true, "shifts.view": true, "shifts.manage": true, "shifts.approve": true, "parking.cancel": true, "parking.refund": true, "parking.receipt.print": true, "reports.view": true, "reports.crossstore": true, "parkingrates.manage": true, "users.manage": true, "access.manage": true, "stores.manage": true}
+var systemPermissions = map[string]bool{"dashboard.view": true, "parking.view": true, "parking.pay": true, "shifts.view": true, "shifts.manage": true, "shifts.approve": true, "shifts.print": true, "parking.cancel": true, "parking.refund": true, "parking.receipt.print": true, "reports.view": true, "reports.crossstore": true, "parkingrates.manage": true, "users.manage": true, "access.manage": true, "stores.manage": true}
 var systemRoles = map[string]bool{"kasir": true, "spv": true, "admin": true, "superadmin": true}
 var roleName = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,99}$`)
 var permissionName = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)

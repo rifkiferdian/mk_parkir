@@ -200,6 +200,29 @@ if (paymentForm) {
   const payButton = paymentForm.querySelector('[data-pay-button]');
   const money = (value) => 'Rp ' + new Intl.NumberFormat('id-ID').format(value);
   let submitting = false;
+  let paymentApproved = false;
+  const paymentConfirmation = document.createElement('dialog');
+  paymentConfirmation.className = 'rate-dialog payment-confirmation';
+  paymentConfirmation.setAttribute('aria-labelledby', 'payment-confirmation-title');
+  paymentConfirmation.innerHTML = `<h2 id="payment-confirmation-title">Konfirmasi pembayaran</h2>
+    <p>Periksa kembali nominal sebelum menyimpan transaksi.</p>
+    <dl class="receipt-summary">
+      <div><dt>Tarif parkir</dt><dd data-confirm-rate></dd></div>
+      <div><dt>Metode</dt><dd data-confirm-method></dd></div>
+      <div><dt>Total bayar</dt><dd data-confirm-total></dd></div>
+      <div><dt>Uang diterima</dt><dd data-confirm-cash></dd></div>
+      <div><dt>Kembalian</dt><dd data-confirm-change></dd></div>
+    </dl>
+    <p data-confirm-note></p>
+    <div class="rate-actions"><button type="button" class="button button-subtle" data-confirm-edit>Perbaiki input <kbd>Esc</kbd></button><button type="button" class="button button-primary" data-confirm-pay>Ya, simpan <kbd>Enter</kbd></button></div>`;
+  document.body.append(paymentConfirmation);
+  paymentConfirmation.querySelector('[data-confirm-edit]').addEventListener('click', () => paymentConfirmation.close());
+  paymentConfirmation.addEventListener('close', () => { if (!submitting) focusPayment(); });
+  paymentConfirmation.querySelector('[data-confirm-pay]').addEventListener('click', () => {
+    paymentApproved = true;
+    paymentConfirmation.close();
+    paymentForm.requestSubmit(payButton);
+  });
   function updatePayment() {
     const selected = rates.find((rate) => rate.checked);
     const amount = Number(selected?.dataset.amount || 0);
@@ -265,7 +288,7 @@ if (paymentForm) {
   paymentForm.addEventListener('change', updatePayment);
   paymentForm.querySelector('[data-exact-cash]').addEventListener('click', exactCash);
   document.addEventListener('keydown', (event) => {
-    if (event.ctrlKey || event.metaKey) return;
+    if (event.ctrlKey || event.metaKey || document.querySelector('dialog[open]')) return;
     if (event.altKey && /^[1-9]$/.test(event.key)) {
       const rate = rates[Number(event.key) - 1];
       if (rate) { event.preventDefault(); rate.checked = true; updatePayment(); rate.focus(); }
@@ -275,11 +298,30 @@ if (paymentForm) {
   });
   paymentForm.addEventListener('submit', (event) => {
     if (submitting || payButton.disabled) { event.preventDefault(); return; }
+    if (!paymentApproved) {
+      event.preventDefault();
+      if (paymentConfirmation.open) return;
+      const selected = rates.find((rate) => rate.checked);
+      const amount = Number(selected.dataset.amount);
+      const noncash = paymentForm.elements.namedItem('payment_method').value === 'noncash';
+      const cash = Number(cashValue.value);
+      const values = {
+        rate: selected.closest('label').querySelector('strong').textContent,
+        method: noncash ? 'Non tunai' : 'Tunai',
+        total: money(amount), cash: money(cash), change: money(cash - amount),
+        note: noncash ? 'Pastikan pembayaran non tunai sudah diterima.' : 'Pastikan uang yang diterima sesuai dengan input di atas.',
+      };
+      for (const [key, value] of Object.entries(values)) paymentConfirmation.querySelector(`[data-confirm-${key}]`).textContent = value;
+      paymentConfirmation.showModal();
+      paymentConfirmation.querySelector('[data-confirm-pay]').focus();
+      return;
+    }
+    paymentApproved = false;
     submitting = true;
     payButton.disabled = true;
     payButton.textContent = 'Menyimpan pembayaran�';
   });
-  window.addEventListener('pageshow', () => { submitting = false; payButton.innerHTML = 'Bayar sekarang <kbd>Enter</kbd>'; updatePayment(); });
+  window.addEventListener('pageshow', () => { submitting = false; paymentApproved = false; if (paymentConfirmation.open) paymentConfirmation.close(); payButton.innerHTML = 'Bayar sekarang <kbd>Enter</kbd>'; updatePayment(); });
   updatePayment();
 }
 const printReceipt = document.querySelector('[data-print-receipt]');
@@ -613,12 +655,7 @@ document.querySelectorAll('[data-shift-form]').forEach((form) => {
     button.removeAttribute('aria-busy');
   });
 });
-document.querySelectorAll('[data-open-shift-records]').forEach((button) => {
-  const dialog = document.getElementById(button.dataset.openShiftRecords);
-  button.addEventListener('click', () => dialog.showModal());
-  dialog.querySelector('[data-close-shift-records]').addEventListener('click', () => dialog.close());
-  dialog.addEventListener('close', () => button.focus());
-});
+
 const refundDialog = document.querySelector('#refund-dialog');
 if (refundDialog) {
   const container = refundDialog.querySelector('[data-refund-content]');

@@ -33,7 +33,7 @@ func (i *Identity) Can(permission string) bool {
 	case "reports.crossstore":
 		return i.CrossStoreReports
 	case "shifts.view":
-		return i.Permissions["shifts.manage"] || i.Permissions["shifts.approve"]
+		return i.Permissions["shifts.manage"] || i.Permissions["shifts.approve"] || i.Permissions["shifts.print"]
 	}
 	return false
 }
