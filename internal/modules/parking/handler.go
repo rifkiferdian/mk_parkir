@@ -52,6 +52,16 @@ func (h *Handler) page(c *gin.Context, status int, message string) {
 		h.Render.Error(c, 400, "Pilih store terlebih dahulu.")
 		return
 	}
+	var shiftID uint64
+	err := h.DB.QueryRowContext(c.Request.Context(), "SELECT id FROM cashier_shifts WHERE store_id=? AND cashier_id=? AND status='open'", actor.Store.ID, actor.User.ID).Scan(&shiftID)
+	if errors.Is(err, sql.ErrNoRows) {
+		c.Redirect(303, "/shifts?required=1")
+		return
+	}
+	if err != nil {
+		h.Render.ServerError(c, err)
+		return
+	}
 	rows, err := h.DB.QueryContext(c.Request.Context(), "SELECT id,name,icon,amount_rupiah FROM parking_rates WHERE store_id=? AND is_active=1 ORDER BY name,id", actor.Store.ID)
 	if err != nil {
 		h.Render.ServerError(c, err)
@@ -76,7 +86,7 @@ func (h *Handler) page(c *gin.Context, status int, message string) {
 		h.Render.ServerError(c, err)
 		return
 	}
-	h.Render.HTML(c, status, "parking-payment", gin.H{"Title": "Pembayaran Parkir", "Rates": rates, "Key": key, "Error": message})
+	h.Render.HTML(c, status, "parking-payment", gin.H{"Title": "Pembayaran Parkir", "Rates": rates, "Key": key, "ShiftID": shiftID, "Error": message})
 }
 func (h *Handler) Pay(c *gin.Context) {
 	actor := response.Identity(c)
@@ -86,6 +96,7 @@ func (h *Handler) Pay(c *gin.Context) {
 	}
 	storeID, e1 := strconv.ParseUint(c.PostForm("store_id"), 10, 64)
 	rateID, e2 := strconv.ParseUint(c.PostForm("rate_id"), 10, 64)
+	shiftID, e5 := strconv.ParseUint(c.PostForm("shift_id"), 10, 64)
 	cash, e3 := strconv.ParseInt(c.PostForm("cash"), 10, 64)
 	method := c.PostForm("payment_method")
 	if method == "" {
@@ -101,7 +112,7 @@ func (h *Handler) Pay(c *gin.Context) {
 	}
 	key := c.PostForm("key")
 	decoded, e4 := hex.DecodeString(key)
-	if e1 != nil || e2 != nil || e3 != nil || e4 != nil || len(decoded) != 24 || storeID != actor.Store.ID || cash < 0 {
+	if e1 != nil || e2 != nil || e3 != nil || e4 != nil || e5 != nil || shiftID == 0 || len(decoded) != 24 || storeID != actor.Store.ID || cash < 0 {
 		h.page(c, 400, "Periksa store, tarif, dan uang diterima.")
 		return
 	}
@@ -119,6 +130,16 @@ func (h *Handler) Pay(c *gin.Context) {
 		return
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
+		h.Render.ServerError(c, err)
+		return
+	}
+	var lockedShift uint64
+	err = tx.QueryRowContext(ctx, "SELECT id FROM cashier_shifts WHERE id=? AND store_id=? AND cashier_id=? AND status='open' FOR UPDATE", shiftID, storeID, actor.User.ID).Scan(&lockedShift)
+	if errors.Is(err, sql.ErrNoRows) {
+		h.Render.Error(c, 409, "Shift pembayaran sudah ditutup atau berubah. Buka ulang halaman pembayaran.")
+		return
+	}
+	if err != nil {
 		h.Render.ServerError(c, err)
 		return
 	}
@@ -148,7 +169,7 @@ func (h *Handler) Pay(c *gin.Context) {
 		return
 	}
 	number := "PK-" + time.Now().UTC().Format("20060102") + "-" + key
-	result, err := tx.ExecContext(ctx, "INSERT INTO parking_transactions (store_id,cashier_id,parking_rate_id,receipt_number,idempotency_key,amount_rupiah,status,paid_at,store_code_snapshot,store_name_snapshot,store_address_snapshot,store_timezone_snapshot,receipt_footer_snapshot,cashier_name_snapshot,parking_rate_name_snapshot,cash_received,payment_method) VALUES (?,?,?,?,?,?,'paid',UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?)", storeID, actor.User.ID, rateID, number, key, amount, code, name, address, zone, footer, cashier, rateName, cash, method)
+	result, err := tx.ExecContext(ctx, "INSERT INTO parking_transactions (store_id,cashier_id,parking_rate_id,receipt_number,idempotency_key,amount_rupiah,status,paid_at,store_code_snapshot,store_name_snapshot,store_address_snapshot,store_timezone_snapshot,receipt_footer_snapshot,cashier_name_snapshot,parking_rate_name_snapshot,cash_received,payment_method,shift_id) VALUES (?,?,?,?,?,?,'paid',UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?)", storeID, actor.User.ID, rateID, number, key, amount, code, name, address, zone, footer, cashier, rateName, cash, method, shiftID)
 	if err != nil {
 		var duplicate *mysql.MySQLError
 		if errors.As(err, &duplicate) && duplicate.Number == 1062 {
@@ -171,7 +192,7 @@ func (h *Handler) Pay(c *gin.Context) {
 		h.Render.ServerError(c, err)
 		return
 	}
-	if err = access.Audit(ctx, tx, actor.User.ID, storeID, "parking.paid", "parking_transaction", uint64(id), gin.H{"amount": amount, "cash": cash, "method": method, "actor_name": cashier, "ip": c.ClientIP(), "device": requestDevice(c)}); err != nil {
+	if err = access.Audit(ctx, tx, actor.User.ID, storeID, "parking.paid", "parking_transaction", uint64(id), gin.H{"amount": amount, "cash": cash, "method": method, "shift_id": shiftID, "actor_name": cashier, "ip": c.ClientIP(), "device": requestDevice(c)}); err != nil {
 		h.Render.ServerError(c, err)
 		return
 	}

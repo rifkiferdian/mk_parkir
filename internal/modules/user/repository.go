@@ -28,11 +28,11 @@ func editableSQL(actor *access.Identity) string {
 	query := `NOT EXISTS(SELECT 1 FROM user_global_roles ug WHERE ug.user_id=u.id)
  AND NOT EXISTS(SELECT 1 FROM store_users su2 WHERE su2.user_id=u.id AND su2.store_id<>?)
  AND NOT EXISTS(SELECT 1 FROM store_users su3 JOIN store_user_roles ur ON ur.store_user_id=su3.id JOIN roles r ON r.id=ur.role_id WHERE su3.user_id=u.id AND r.name<>'kasir')
- AND NOT EXISTS(SELECT 1 FROM store_users su4 JOIN store_user_permissions up ON up.store_user_id=su4.id JOIN permissions p ON p.id=up.permission_id WHERE su4.user_id=u.id AND p.name NOT IN ('dashboard.view','parking.view','parking.pay','parking.receipt.print'))
- AND NOT EXISTS(SELECT 1 FROM store_users su5 JOIN store_user_roles ur2 ON ur2.store_user_id=su5.id JOIN role_permissions rp ON rp.role_id=ur2.role_id JOIN permissions p2 ON p2.id=rp.permission_id WHERE su5.user_id=u.id AND p2.name NOT IN ('dashboard.view','parking.view','parking.pay','parking.receipt.print'))`
+ AND NOT EXISTS(SELECT 1 FROM store_users su4 JOIN store_user_permissions up ON up.store_user_id=su4.id JOIN permissions p ON p.id=up.permission_id WHERE su4.user_id=u.id AND p.name NOT IN ('dashboard.view','parking.view','parking.pay','parking.receipt.print','shifts.view','shifts.manage'))
+ AND NOT EXISTS(SELECT 1 FROM store_users su5 JOIN store_user_roles ur2 ON ur2.store_user_id=su5.id JOIN role_permissions rp ON rp.role_id=ur2.role_id JOIN permissions p2 ON p2.id=rp.permission_id WHERE su5.user_id=u.id AND p2.name NOT IN ('dashboard.view','parking.view','parking.pay','parking.receipt.print','shifts.view','shifts.manage'))`
 	// Nama berasal dari konstanta aplikasi; akun pengelola tidak boleh mereset
 	// akun dengan kemampuan yang tidak dimilikinya sendiri.
-	for _, name := range []string{"dashboard.view", "parking.view", "parking.pay", "parking.receipt.print"} {
+	for _, name := range []string{"dashboard.view", "parking.view", "parking.pay", "parking.receipt.print", "shifts.view", "shifts.manage"} {
 		if !actor.Can(name) {
 			query += ` AND NOT EXISTS(SELECT 1 FROM store_users sm JOIN store_user_permissions dp ON dp.store_user_id=sm.id JOIN permissions pp ON pp.id=dp.permission_id WHERE sm.user_id=u.id AND pp.name='` + name + `') AND NOT EXISTS(SELECT 1 FROM store_users sm JOIN store_user_roles rr ON rr.store_user_id=sm.id JOIN role_permissions rp ON rp.role_id=rr.role_id JOIN permissions pp ON pp.id=rp.permission_id WHERE sm.user_id=u.id AND pp.name='` + name + `')`
 		}

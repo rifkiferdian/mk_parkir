@@ -21,6 +21,7 @@ func TestParkingPaymentCashAndRetry(t *testing.T) {
 		"INSERT INTO stores(id,code,name,address) VALUES(1,'PAY','Store bayar','Alamat')",
 		"INSERT INTO users(id,name,username,password_hash) VALUES(1,'Kasir','kasir','test')",
 		"INSERT INTO parking_rates(id,store_id,name,amount_rupiah) VALUES(1,1,'Motor',2000)",
+		"INSERT INTO cashier_shifts(id,store_id,cashier_id,cashier_name,opening_cash) VALUES(1,1,1,'Kasir',100000)",
 	} {
 		if _, err := db.Exec(query); err != nil {
 			t.Fatal(err)
@@ -39,7 +40,7 @@ func TestParkingPaymentCashAndRetry(t *testing.T) {
 	engine.GET("/parking/export.xlsx", handler.ExportHistory)
 	engine.GET("/parking/:id/activity", handler.Activity)
 	engine.POST("/parking/:id/cancel", handler.Cancel)
-	values := url.Values{"store_id": {"1"}, "rate_id": {"1"}, "cash": {"5000"}, "quoted_amount": {"2000"}, "key": {strings.Repeat("ab", 24)}}
+	values := url.Values{"shift_id": {"1"}, "store_id": {"1"}, "rate_id": {"1"}, "cash": {"5000"}, "quoted_amount": {"2000"}, "key": {strings.Repeat("ab", 24)}}
 	pay := func() *httptest.ResponseRecorder {
 		req := httptest.NewRequest("POST", "/parking/pay", strings.NewReader(values.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")

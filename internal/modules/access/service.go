@@ -26,7 +26,16 @@ type Identity struct {
 }
 
 func (i *Identity) Can(permission string) bool {
-	return i.Superadmin || i.Permissions[permission] || (permission == "reports.crossstore" && i.CrossStoreReports)
+	if i.Superadmin || i.Permissions[permission] {
+		return true
+	}
+	switch permission {
+	case "reports.crossstore":
+		return i.CrossStoreReports
+	case "shifts.view":
+		return i.Permissions["shifts.manage"] || i.Permissions["shifts.approve"]
+	}
+	return false
 }
 
 type Service struct{ DB *sql.DB }

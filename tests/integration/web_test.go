@@ -191,8 +191,8 @@ func TestWebLoginDashboard(t *testing.T) {
 		t.Fatalf("dashboard: %d %s", status, body)
 	}
 	csrf = csrfPattern.FindStringSubmatch(body)[1]
-	if status, body := get("/reports"); status != 200 || !strings.Contains(body, "Segera hadir") {
-		t.Fatalf("planned route: %d %s", status, body)
+	if status, body := get("/reports"); status != 400 || !strings.Contains(body, "Pilih store terlebih dahulu.") {
+		t.Fatalf("report without store: %d %s", status, body)
 	}
 	if status, _ := post("/store/switch", url.Values{"_csrf": {csrf}, "store_id": {"999"}}); status != 403 {
 		t.Fatal("unauthorized store switch allowed")

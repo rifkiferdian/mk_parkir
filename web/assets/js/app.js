@@ -560,3 +560,61 @@ if (activityDialog) {
     source?.focus({preventScroll: true});
   });
 }
+document.querySelectorAll('[data-shift-money]').forEach((input) => {
+  input.addEventListener('input', () => {
+    const position = input.selectionStart ?? input.value.length;
+    const before = input.value.slice(0, position).replace(/[^0-9]/g, '').length;
+    const digits = input.value.replace(/[^0-9]/g, '').replace(/^0+(?=[0-9])/, '');
+    input.value = digits.replace(/([0-9])(?=([0-9]{3})+$)/g, '$1.');
+    let caret = 0;
+    let count = 0;
+    while (caret < input.value.length && count < before) {
+      if (/[0-9]/.test(input.value[caret])) count++;
+      caret++;
+    }
+    input.setSelectionRange(caret, caret);
+  });
+});
+const openShiftModal = document.querySelector('#open-shift-modal');
+document.querySelector('[data-open-shift-modal]')?.addEventListener('click', () => openShiftModal.showModal());
+openShiftModal?.querySelectorAll('[data-close-shift-modal]').forEach((button) => button.addEventListener('click', () => openShiftModal.close()));
+document.querySelectorAll('[data-close-shift]').forEach((form) => {
+  const counted = form.elements.namedItem('counted_cash');
+  const note = form.elements.namedItem('note');
+  const output = form.querySelector('[data-shift-difference]');
+  function updateDifference() {
+    const value = BigInt(counted.value.replaceAll('.', '') || '0');
+    const difference = value - BigInt(form.dataset.expected);
+    output.textContent = counted.value === '' ? 'Isi hasil hitung uang' : 'Rp ' + new Intl.NumberFormat('id-ID').format(difference);
+    output.className = counted.value === '' ? '' : difference < 0n ? 'shift-short' : difference > 0n ? 'shift-over' : 'shift-balanced';
+    note.required = counted.value !== '' && difference !== 0n;
+  }
+  counted.addEventListener('input', updateDifference);
+  updateDifference();
+});
+document.querySelectorAll('[data-shift-form]').forEach((form) => {
+  form.addEventListener('submit', (event) => {
+    const note = form.elements.namedItem('note');
+    if (note?.required && !note.value.trim()) {
+      event.preventDefault();
+      note.setCustomValidity('Catatan selisih wajib diisi.');
+      note.reportValidity();
+      return;
+    }
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
+  });
+  form.elements.namedItem('note')?.addEventListener('input', (event) => event.target.setCustomValidity(''));
+  window.addEventListener('pageshow', () => {
+    const button = form.querySelector('[type="submit"]');
+    button.disabled = false;
+    button.removeAttribute('aria-busy');
+  });
+});
+document.querySelectorAll('[data-open-shift-records]').forEach((button) => {
+  const dialog = document.getElementById(button.dataset.openShiftRecords);
+  button.addEventListener('click', () => dialog.showModal());
+  dialog.querySelector('[data-close-shift-records]').addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => button.focus());
+});

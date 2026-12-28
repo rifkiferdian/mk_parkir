@@ -21,6 +21,7 @@ type Menu struct {
 var Menus = []Menu{
 	{"Dashboard", "/dashboard", "fa-chart-pie", "dashboard.view", "UTAMA", "Ringkasan operasional parkir Anda.", false},
 	{"Pembayaran Parkir", "/parking/new", "fa-square-parking", "parking.pay", "UTAMA", "Terima pembayaran parkir dan cetak struk terbayar dalam satu alur singkat.", false},
+	{"Shift Kasir", "/shifts", "fa-cash-register", "shifts.view", "UTAMA", "Buka, tutup, dan periksa serah terima kas kasir.", false},
 	{"Riwayat Transaksi", "/parking", "fa-receipt", "parking.view", "UTAMA", "Cari transaksi dan cetak ulang struk pembayaran parkir.", false},
 	{"Laporan", "/reports", "fa-chart-column", "reports.view", "UTAMA", "Pantau pendapatan berdasarkan tanggal, store, dan kasir.", false},
 	{"Rekap Lintas Store", "/reports/stores", "fa-store", "reports.crossstore", "UTAMA", "Bandingkan pendapatan antar-store yang diizinkan.", false},
@@ -89,6 +90,11 @@ func (r *Renderer) ServerError(c *gin.Context, err error) {
 
 func Rupiah(value int64) string {
 	str := fmt.Sprintf("%d", value)
+	sign := ""
+	if strings.HasPrefix(str, "-") {
+		sign = "-"
+		str = str[1:]
+	}
 	var b strings.Builder
 	for i, r := range str {
 		if i > 0 && (len(str)-i)%3 == 0 {
@@ -96,7 +102,7 @@ func Rupiah(value int64) string {
 		}
 		b.WriteRune(r)
 	}
-	return "Rp " + b.String()
+	return "Rp " + sign + b.String()
 }
 
 func Date(t time.Time) string {

@@ -24,10 +24,12 @@
 {{define "sidebar"}}
 <button class="sidebar-overlay" type="button" data-close-sidebar aria-label="Tutup navigasi" hidden></button>
 <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
+  <div class="sidebar-scroll">
   <a class="brand" href="/dashboard">{{template "brand" .}}</a>
   <div class="workspace-label"><span class="workspace-icon"><i class="fa-solid fa-building"></i></span><div><strong>Workspace parkir</strong><span>{{.Identity.Role}}</span></div><span class="online-dot" title="Sesi aktif"></span></div>
   <nav class="side-navigation">{{$group := ""}}{{range .Menus}}{{if ne $group .Group}}<p class="nav-section">{{.Group}}</p>{{$group = .Group}}{{end}}<a class="nav-link {{if eq $.NavPath .Path}}active{{end}}" href="{{.Path}}" {{if eq $.NavPath .Path}}aria-current="page"{{end}}><i class="fa-solid {{.Icon}}" aria-hidden="true"></i><span>{{.Label}}</span>{{if .Planned}}<span class="nav-soon">Segera</span>{{end}}</a>{{end}}</nav>
   <div class="sidebar-bottom"><div class="sidebar-note"><span class="note-icon"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span><strong>Simpel, sampai selesai.</strong><p>Satu tempat untuk operasional parkir store Anda.</p></div><div class="sidebar-version"><span class="tiny-dot"></span> {{.AppName}} <span>v0.1</span></div></div>
+  </div>
 </aside>
 {{end}}
 

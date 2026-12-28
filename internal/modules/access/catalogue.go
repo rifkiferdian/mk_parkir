@@ -47,7 +47,7 @@ type PermissionInput struct {
 	Version           int64
 }
 
-var systemPermissions = map[string]bool{"dashboard.view": true, "parking.view": true, "parking.pay": true, "parking.cancel": true, "parking.receipt.print": true, "reports.view": true, "reports.crossstore": true, "parkingrates.manage": true, "users.manage": true, "access.manage": true, "stores.manage": true}
+var systemPermissions = map[string]bool{"dashboard.view": true, "parking.view": true, "parking.pay": true, "shifts.view": true, "shifts.manage": true, "shifts.approve": true, "parking.cancel": true, "parking.receipt.print": true, "reports.view": true, "reports.crossstore": true, "parkingrates.manage": true, "users.manage": true, "access.manage": true, "stores.manage": true}
 var systemRoles = map[string]bool{"kasir": true, "spv": true, "admin": true, "superadmin": true}
 var roleName = regexp.MustCompile(`^[a-z][a-z0-9_-]{1,99}$`)
 var permissionName = regexp.MustCompile(`^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$`)
@@ -85,7 +85,7 @@ func MarkPermissions(items []Permission, selected []uint64) []PermissionGroup {
 func Groups(items []Permission) []PermissionGroup {
 	var groups []PermissionGroup
 	positions := map[string]int{}
-	labels := map[string]string{"dashboard": "Dashboard", "parking": "Parkir & struk", "reports": "Laporan", "parkingrates": "Tarif parkir", "users": "Pengguna", "access": "Role & permission", "stores": "Store"}
+	labels := map[string]string{"dashboard": "Dashboard", "shifts": "Shift kasir", "parking": "Parkir & struk", "reports": "Laporan", "parkingrates": "Tarif parkir", "users": "Pengguna", "access": "Role & permission", "stores": "Store"}
 	for _, item := range items {
 		prefix := strings.SplitN(item.Name, ".", 2)[0]
 		label := labels[prefix]
