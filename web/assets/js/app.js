@@ -56,7 +56,18 @@ sidebarMedia.addEventListener('change', () => {
   syncSidebarAccess();
 });
 syncSidebarAccess();
-document.querySelector('[data-store-select]')?.addEventListener('change', (event) => event.target.form.requestSubmit());
+const storePicker = document.querySelector('.store-picker');
+if (storePicker) {
+  document.addEventListener('click', (event) => {
+    if (!storePicker.contains(event.target)) storePicker.open = false;
+  });
+  storePicker.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && storePicker.open) {
+      storePicker.open = false;
+      storePicker.querySelector('summary').focus();
+    }
+  });
+}
 
 document.querySelector('[data-logout]')?.addEventListener('submit', async (event) => {
   if (!window.Swal) return;
@@ -145,3 +156,36 @@ function updateGlobalAccount() {
 }
 globalAccount?.addEventListener('change', updateGlobalAccount);
 updateGlobalAccount();
+const rateEditor = document.querySelector('#rate-editor');
+document.querySelectorAll('[data-edit-rate]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const form = rateEditor.querySelector('form');
+    for (const field of ['id', 'name', 'amount', 'active', 'version', 'icon']) {
+      form.elements.namedItem(field).value = button.dataset[field];
+    }
+    rateEditor.showModal();
+  });
+});
+document.querySelector('[data-close-rate]')?.addEventListener('click', () => rateEditor.close());
+document.querySelectorAll('[data-delete-rate]').forEach((form) => {
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (window.Swal) {
+      const result = await Swal.fire({title: 'Hapus tarif parkir?', text: 'Tarif yang sudah digunakan dalam transaksi hanya dapat dinonaktifkan.', icon: 'warning', showCancelButton: true, confirmButtonText: 'Hapus', cancelButtonText: 'Batal', confirmButtonColor: orange});
+      if (result.isConfirmed) form.submit();
+    } else if (window.confirm('Hapus tarif parkir ini?')) form.submit();
+  });
+});
+document.querySelector('[data-add-rate]')?.addEventListener('click', () => {
+  const form = rateEditor.querySelector('form');
+  form.reset();
+  form.elements.namedItem('id').value = '';
+  form.elements.namedItem('version').value = '';
+  rateEditor.querySelector('[data-rate-title]').textContent = 'Tambah tarif parkir';
+  rateEditor.showModal();
+});
+document.querySelectorAll('[data-edit-rate]').forEach((button) => {
+  button.addEventListener('click', () => {
+    rateEditor.querySelector('[data-rate-title]').textContent = 'Edit tarif parkir';
+  });
+});

@@ -35,7 +35,18 @@
 <header class="topbar">
   <div class="topbar-left"><button class="icon-button mobile-menu" type="button" data-open-sidebar aria-controls="sidebar" aria-expanded="false" aria-label="Buka navigasi"><i class="fa-solid fa-bars"></i></button><span class="breadcrumb">Workspace <i class="fa-solid fa-chevron-right"></i> <strong>{{.Title}}</strong></span></div>
   <div class="topbar-right">
-    {{if .Identity.Stores}}<form action="/store/switch" method="post" class="store-picker"><input type="hidden" name="_csrf" value="{{.CSRF}}"><label for="store_id"><i class="fa-solid fa-store" aria-hidden="true"></i><span class="sr-only">Store aktif</span></label><select id="store_id" name="store_id" data-store-select>{{range .Identity.Stores}}<option value="{{.ID}}" {{if $.Identity.Store}}{{if eq $.Identity.Store.ID .ID}}selected{{end}}{{end}}>{{.Code}} · {{.Name}}</option>{{end}}</select><button class="store-submit" type="submit" aria-label="Pilih store"><i class="fa-solid fa-arrow-right"></i></button></form>{{else}}<span class="no-store-badge"><i class="fa-solid fa-store"></i> Belum ada store</span>{{end}}
+    {{if .Identity.Stores}}
+    <details class="store-picker">
+      <summary><i class="fa-solid fa-store" aria-hidden="true"></i><span>{{with .Identity.Store}}{{.Code}} · {{.Name}}{{else}}Pilih store{{end}}</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary>
+      <form class="store-options" action="/store/switch" method="post" aria-label="Pilih store">
+        <input type="hidden" name="_csrf" value="{{.CSRF}}">
+        {{range .Identity.Stores}}
+        <button type="submit" name="store_id" value="{{.ID}}" {{if $.Identity.Store}}{{if eq $.Identity.Store.ID .ID}}aria-current="true"{{end}}{{end}}>
+          <strong>{{.Code}}</strong><span>{{.Name}}</span><i class="fa-solid fa-check" aria-hidden="true"></i>
+        </button>
+        {{end}}
+      </form>
+    </details>{{else}}<span class="no-store-badge"><i class="fa-solid fa-store"></i> Belum ada store</span>{{end}}
     <span class="topbar-divider"></span>
     <details class="profile-menu"><summary><span class="avatar">{{initials .Identity.User.Name}}</span><span class="profile-copy"><strong>{{.Identity.User.Name}}</strong><small>{{.Identity.Role}}</small></span><i class="fa-solid fa-chevron-down"></i></summary><div class="profile-dropdown"><p>Masuk sebagai <strong>{{.Identity.User.Username}}</strong></p><form method="post" action="/logout" data-logout><input type="hidden" name="_csrf" value="{{.CSRF}}"><button type="submit"><i class="fa-solid fa-arrow-right-from-bracket"></i> Keluar aplikasi</button></form></div></details>
   </div>

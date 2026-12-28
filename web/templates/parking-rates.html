@@ -1,0 +1,42 @@
+{{define "parking-rates"}}<!doctype html><html lang="id"><head>{{template "head" .}}</head><body class="app-page">
+{{template "sidebar" .}}<div class="app-main">{{template "topbar" .}}<main class="page-content store-page">
+<section class="page-heading"><div><div class="eyebrow muted">MANAJEMEN WORKSPACE</div><h1>Tarif Parkir<span class="heading-dot">.</span></h1><p>Kelola tarif untuk {{.Identity.Store.Name}}.</p></div><button type="button" class="button button-primary" data-add-rate><i class="fa-solid fa-plus"></i> Tambah tarif</button></section>
+{{if .Success}}<div class="alert alert-success" role="status">Tarif berhasil disimpan.</div>{{end}}
+<section class="store-stats" aria-label="Ringkasan tarif parkir">
+  <article class="store-stat-card">
+    <span class="store-stat-icon orange-icon"><i class="fa-solid fa-tags" aria-hidden="true"></i></span>
+    <div><span>Total tarif</span><strong>{{len .Rates}} <small>tarif</small></strong></div>
+    <span class="stat-watermark"><i class="fa-solid fa-tags" aria-hidden="true"></i></span>
+  </article>
+  <article class="store-stat-card">
+    <span class="store-stat-icon green-icon"><i class="fa-solid fa-circle-check" aria-hidden="true"></i></span>
+    <div><span>Tarif aktif</span><strong>{{.ActiveCount}} <small>tarif</small></strong></div>
+    <span class="store-stat-indicator"><span class="tiny-dot"></span> Aktif</span>
+  </article>
+  <article class="store-stat-card">
+    <span class="store-stat-icon neutral-icon"><i class="fa-solid fa-circle-pause" aria-hidden="true"></i></span>
+    <div><span>Tarif nonaktif</span><strong>{{.InactiveCount}} <small>tarif</small></strong></div>
+  </article>
+</section>
+<section class="panel store-list-panel"><div class="panel-heading"><div><h2>Daftar tarif <span class="heading-count">{{len .Rates}}</span></h2><p>Tarif parkir untuk store aktif.</p></div></div>
+<div class="table-scroll"><table class="store-table"><thead><tr><th scope="col" class="row-number">No.</th><th>Nama tarif</th><th>Nominal</th><th>Status</th><th class="store-action-heading">Aksi</th></tr></thead><tbody>
+{{range $index, $item := .Rates}}<tr><td class="row-number">{{add 1 $index}}</td>
+<td><div class="store-identity-cell"><span class="store-row-icon"><i class="fa-solid {{.Icon}}" aria-hidden="true"></i></span><strong>{{.Name}}</strong></div></td><td>{{rupiah .Amount}}</td><td>{{if .Active}}<span class="store-status active"><span class="tiny-dot"></span> Aktif</span>{{else}}<span class="store-status inactive"><span class="tiny-dot"></span> Nonaktif</span>{{end}}</td>
+<td><div class="store-row-actions"><button type="button" class="store-edit-link" data-edit-rate data-icon="{{.Icon}}" data-id="{{.ID}}" data-name="{{.Name}}" data-amount="{{.Amount}}" data-active="{{if .Active}}1{{else}}0{{end}}" data-version="{{.Version}}"><i class="fa-solid fa-pen"></i> Edit</button>
+<form method="post" action="/parking-rates/{{.ID}}/delete" data-delete-rate><input type="hidden" name="_csrf" value="{{$.CSRF}}"><input type="hidden" name="version" value="{{.Version}}"><button class="store-edit-link rate-delete-button" type="submit" aria-label="Hapus tarif {{.Name}}"><i class="fa-regular fa-trash-can" aria-hidden="true"></i><span>Hapus</span></button></form></div></td>
+</tr>{{else}}<tr><td colspan="5">Belum ada tarif untuk store ini.</td></tr>{{end}}
+</tbody></table></div></section>
+<dialog id="rate-editor" class="rate-dialog"><h2 data-rate-title>Edit tarif parkir</h2><form method="post" action="/parking-rates" class="rate-form">
+<input type="hidden" name="_csrf" value="{{.CSRF}}"><input type="hidden" name="id"><input type="hidden" name="version">
+<fieldset class="rate-icon-picker"><legend>Ikon tarif</legend>
+<label><input type="radio" name="icon" value="fa-tags" checked><span><i class="fa-solid fa-tags" aria-hidden="true"></i>Umum</span></label>
+<label><input type="radio" name="icon" value="fa-motorcycle"><span><i class="fa-solid fa-motorcycle" aria-hidden="true"></i>Motor</span></label>
+<label><input type="radio" name="icon" value="fa-car"><span><i class="fa-solid fa-car" aria-hidden="true"></i>Mobil</span></label>
+<label><input type="radio" name="icon" value="fa-bicycle"><span><i class="fa-solid fa-bicycle" aria-hidden="true"></i>Sepeda</span></label>
+<label><input type="radio" name="icon" value="fa-truck"><span><i class="fa-solid fa-truck" aria-hidden="true"></i>Truk</span></label>
+<label><input type="radio" name="icon" value="fa-bus"><span><i class="fa-solid fa-bus" aria-hidden="true"></i>Bus</span></label>
+</fieldset><label>Nama tarif<input class="store-input" name="name" maxlength="100" required></label>
+<label>Nominal (Rp)<input class="store-input" type="number" name="amount" min="0" step="1" required></label>
+<label>Status<select class="store-input" name="active"><option value="1">Aktif</option><option value="0">Nonaktif</option></select></label>
+<div class="rate-actions"><button class="button button-subtle" type="button" data-close-rate>Batal</button><button class="button button-primary" type="submit">Simpan perubahan</button></div>
+</form></dialog></main>{{template "app-footer" .}}</div>{{template "scripts" .}}</body></html>{{end}}

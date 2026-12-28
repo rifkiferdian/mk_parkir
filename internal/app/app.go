@@ -14,6 +14,7 @@ import (
 	accessui "mk_parkir_v2/internal/modules/access/ui"
 	"mk_parkir_v2/internal/modules/auth"
 	"mk_parkir_v2/internal/modules/dashboard"
+	"mk_parkir_v2/internal/modules/parkingrate"
 	"mk_parkir_v2/internal/modules/store"
 	"mk_parkir_v2/internal/modules/user"
 )
@@ -65,6 +66,8 @@ func Router(db *sql.DB, cfg config.Config) (http.Handler, error) {
 	protected.GET("/dashboard", authentication.Permission("dashboard.view"), dash.Index)
 	stores := &store.Handler{Service: &store.Service{Repository: &store.Repository{DB: db}}, Render: render}
 	stores.Routes(protected, authentication.Permission("stores.manage"))
+	rates := &parkingrate.Handler{DB: db, Render: render}
+	rates.Routes(protected, authentication.Permission("parkingrates.manage"))
 	users := &user.Handler{Service: &user.Service{Repository: &user.Repository{DB: db}, Access: permissions}, Render: render}
 	users.Routes(protected, authentication.Permission("users.manage"))
 	accessPages := &accessui.Handler{Service: permissions, Render: render}

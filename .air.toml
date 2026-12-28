@@ -11,7 +11,8 @@ tmp_dir = "tmp"
   cmd = "go build -o ./tmp/main ./cmd/web"
   delay = 1000
   entrypoint = ["./tmp/main"]
-  exclude_dir = ["node_modules", "tmp", "vendor", "testdata", "web/static", ".git"]
+  # Air compares these paths literally. Cover both Unix and Windows separators.
+  exclude_dir = ["node_modules", "tmp", "vendor", "testdata", "web/static", 'web\static', ".git"]
   exclude_file = []
   exclude_regex = ["_test.go"]
   exclude_unchanged = false

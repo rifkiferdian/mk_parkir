@@ -1,0 +1,1 @@
+ALTER TABLE parking_rates ADD COLUMN icon VARCHAR(32) NOT NULL DEFAULT 'fa-tags';

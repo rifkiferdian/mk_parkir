@@ -24,7 +24,7 @@ var Menus = []Menu{
 	{"Riwayat Transaksi", "/parking", "fa-receipt", "parking.view", "UTAMA", "Cari transaksi dan cetak ulang struk pembayaran parkir.", true},
 	{"Laporan", "/reports", "fa-chart-column", "reports.view", "UTAMA", "Pantau pendapatan berdasarkan tanggal, store, dan kasir.", true},
 	{"Store", "/stores", "fa-store", "stores.manage", "MANAJEMEN", "Kelola MK1, MK2, dan store lainnya beserta identitas struk.", false},
-	{"Tarif Parkir", "/parking-rates", "fa-tags", "parkingrates.manage", "MANAJEMEN", "Atur tarif setiap jenis kendaraan di masing-masing store.", true},
+	{"Tarif Parkir", "/parking-rates", "fa-tags", "parkingrates.manage", "MANAJEMEN", "Atur tarif setiap jenis kendaraan di masing-masing store.", false},
 	{"Pengguna", "/users", "fa-user-group", "users.manage", "MANAJEMEN", "Kelola akun kasir, SPV, dan admin yang mengakses aplikasi.", false},
 	{"Role & Permission", "/access", "fa-shield-halved", "access.manage", "MANAJEMEN", "Atur role, permission, dan hak akses pengguna per store.", false},
 }
@@ -105,6 +105,7 @@ func Date(t time.Time) string {
 func Funcs() template.FuncMap {
 	return template.FuncMap{
 		"rupiah": Rupiah,
+		"add":    func(a, b int) int { return a + b },
 		"initials": func(name string) string {
 			var result []rune
 			for _, field := range strings.Fields(name) {
