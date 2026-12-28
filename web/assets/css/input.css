@@ -488,3 +488,14 @@ textarea.store-input { min-height:90px; line-height:1.7; }
 .history-excel-button { color:#166534; background:#f0fdf4; border:1px solid #bbf7d0; white-space:nowrap; }
 .history-excel-button:hover { background:#dcfce7; border-color:#86efac; }
 @media(max-width:600px) { .history-excel-button { font-size:11px; padding:9px 10px; } }
+.crossstore-panel { margin-bottom:22px; }
+.crossstore-name { display:flex; flex-direction:column; gap:3px; min-width:140px; }
+.crossstore-name strong { color:#1e293b; font-size:12px; }
+.crossstore-name span { color:#64748b; font-size:11px; }
+.crossstore-name small { color:#9a3412; font-size:10px; }
+.crossstore-share { min-width:90px; font-size:11px; color:#64748b; }
+.crossstore-share .report-progress { margin:6px 0 0; height:5px; }
+.crossstore-cancel { display:block; margin-top:3px; color:#64748b; font-size:10px; white-space:nowrap; }
+.crossstore-table tfoot td,.crossstore-table tfoot th { padding:12px 14px; background:#f8fafc; border-top:1px solid #e2e8f0; font-size:12px; font-weight:600; white-space:nowrap; }
+.report-heading-actions { display:flex; align-items:center; gap:10px; flex-wrap:wrap; justify-content:flex-end; }
+.report-heading-actions .button { border:1px solid #e2e8f0; background:white; }

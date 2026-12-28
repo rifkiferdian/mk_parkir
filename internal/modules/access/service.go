@@ -15,16 +15,19 @@ type Store struct {
 	Code, Name, Timezone string
 }
 type Identity struct {
-	User        User
-	SessionID   uint64
-	Superadmin  bool
-	Stores      []Store
-	Store       *Store
-	Role        string
-	Permissions map[string]bool
+	User              User
+	SessionID         uint64
+	Superadmin        bool
+	CrossStoreReports bool
+	Stores            []Store
+	Store             *Store
+	Role              string
+	Permissions       map[string]bool
 }
 
-func (i *Identity) Can(permission string) bool { return i.Superadmin || i.Permissions[permission] }
+func (i *Identity) Can(permission string) bool {
+	return i.Superadmin || i.Permissions[permission] || (permission == "reports.crossstore" && i.CrossStoreReports)
+}
 
 type Service struct{ DB *sql.DB }
 
@@ -71,6 +74,9 @@ func (s *Service) Resolve(ctx context.Context, user User, sessionID uint64, acti
 		identity.Role = "Superadmin"
 		return identity, nil
 	}
+	if err := s.DB.QueryRowContext(ctx, reportsScopeExists, user.ID).Scan(&identity.CrossStoreReports); err != nil {
+		return nil, err
+	}
 	if identity.Store == nil {
 		return identity, nil
 	}
@@ -106,3 +112,11 @@ func (s *Service) Resolve(ctx context.Context, user User, sessionID uint64, acti
 	}
 	return identity, nil
 }
+
+// Report access is evaluated independently of the currently selected store.
+const reportsScopeExists = `SELECT EXISTS(
+ SELECT 1 FROM store_users su JOIN stores s ON s.id=su.store_id
+ WHERE su.user_id=? AND su.is_active=1 AND s.is_active=1 AND (
+ EXISTS(SELECT 1 FROM store_user_permissions up JOIN permissions p ON p.id=up.permission_id WHERE up.store_user_id=su.id AND p.name='reports.crossstore')
+ OR EXISTS(SELECT 1 FROM store_user_roles ur JOIN role_permissions rp ON rp.role_id=ur.role_id JOIN permissions p ON p.id=rp.permission_id JOIN roles r ON r.id=ur.role_id WHERE ur.store_user_id=su.id AND r.name<>'superadmin' AND p.name='reports.crossstore')
+ ))`

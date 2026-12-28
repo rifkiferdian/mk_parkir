@@ -1,6 +1,6 @@
 {{define "reports"}}<!doctype html><html lang="id"><head>{{template "head" .}}</head><body class="app-page">
 {{template "sidebar" .}}<div class="app-main">{{template "topbar" .}}<main class="page-content store-page report-page">
-<section class="page-heading"><div><div class="eyebrow muted">ANALISIS OPERASIONAL</div><h1>Laporan<span class="heading-dot">.</span></h1><p>{{.Identity.Store.Name}} &middot; {{.Period}}</p></div><span class="subtle-chip"><i class="fa-solid fa-store"></i> {{.Identity.Store.Code}}</span></section>
+<section class="page-heading"><div><div class="eyebrow muted">ANALISIS OPERASIONAL</div><h1>Laporan<span class="heading-dot">.</span></h1><p>{{.Identity.Store.Name}} &middot; {{.Period}}</p></div><div class="report-heading-actions">{{if .Identity.Can "reports.crossstore"}}<a class="button button-subtle" href="/reports/stores"><i class="fa-solid fa-store"></i> Rekap lintas store</a>{{end}}<span class="subtle-chip"><i class="fa-solid fa-store"></i> {{.Identity.Store.Code}}</span></div></section>
 <section class="panel report-filter-panel">
 <form method="get" action="/reports" class="store-filters report-filters">
 <label class="history-date">Dari tanggal<input type="date" name="start" value="{{.Start}}" required></label><label class="history-date">Sampai tanggal<input type="date" name="end" value="{{.End}}" required></label>

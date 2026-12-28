@@ -78,6 +78,7 @@ func Router(db *sql.DB, cfg config.Config) (http.Handler, error) {
 	protected.GET("/parking", authentication.Permission("parking.view"), payments.History)
 	protected.GET("/parking/history/:id", authentication.Permission("parking.view"), authentication.Permission("parking.receipt.print"), payments.Receipt)
 	reports := &report.Handler{Repository: &report.Repository{DB: db}, Render: render}
+	protected.GET("/reports/stores", authentication.Permission("reports.crossstore"), reports.CrossStore)
 	protected.GET("/reports", authentication.Permission("reports.view"), reports.Index)
 	users := &user.Handler{Service: &user.Service{Repository: &user.Repository{DB: db}, Access: permissions}, Render: render}
 	users.Routes(protected, authentication.Permission("users.manage"))
