@@ -17,6 +17,7 @@ type Shift struct {
 	PendingCash, PendingNoncash                          int64
 	ID, StoreID, CashierID                               uint64
 	Cashier, Status, ClosingNote, ApprovalNote, Approver string
+	Period, PeriodLabel                                  string
 	Opening, Cash, Noncash, Expected, Difference         int64
 	Counted                                              *int64
 	Paid, Cancelled                                      int

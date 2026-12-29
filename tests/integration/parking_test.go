@@ -20,7 +20,7 @@ func TestParkingPaymentCashAndRetry(t *testing.T) {
 	for _, query := range []string{
 		"INSERT INTO stores(id,code,name,address) VALUES(1,'PAY','Store bayar','Alamat')",
 		"INSERT INTO users(id,name,username,password_hash) VALUES(1,'Kasir','kasir','test')",
-		"INSERT INTO parking_rates(id,store_id,name,amount_rupiah) VALUES(1,1,'Motor',2000)",
+		"INSERT INTO parking_rates(id,store_id,name,amount_rupiah) VALUES(1,1,'Motor',2000),(99,1,'Mobil',5000)",
 		"INSERT INTO cashier_shifts(id,store_id,cashier_id,cashier_name,opening_cash) VALUES(1,1,1,'Kasir',100000)",
 	} {
 		if _, err := db.Exec(query); err != nil {
@@ -55,14 +55,29 @@ func TestParkingPaymentCashAndRetry(t *testing.T) {
 	if page.Code != 200 || !strings.Contains(page.Body.String(), "Motor") {
 		t.Fatalf("payment page failed: %s", page.Body.String())
 	}
+	if strings.Index(page.Body.String(), "<strong>Motor</strong>") > strings.Index(page.Body.String(), "<strong>Mobil</strong>") || !strings.Contains(page.Body.String(), `name="rate_id" value="1" data-amount="2000" required checked autofocus`) {
+		t.Fatal("Motor is not the first and default POS vehicle")
+	}
+	values.Set("auto_print", "1")
 	first := pay()
 	if first.Code != 303 {
 		t.Fatalf("payment failed: %d %s", first.Code, first.Body.String())
+	}
+	if !strings.HasSuffix(first.Header().Get("Location"), "?print=1") {
+		t.Fatal("payment did not request receipt auto print")
 	}
 	receipt := httptest.NewRecorder()
 	engine.ServeHTTP(receipt, httptest.NewRequest("GET", first.Header().Get("Location"), nil))
 	if receipt.Code != 200 || !strings.Contains(receipt.Body.String(), "Rp 3.000") {
 		t.Fatalf("receipt failed: %s", receipt.Body.String())
+	}
+	if !strings.Contains(receipt.Body.String(), "data-auto-print") {
+		t.Fatal("saved receipt missing auto print marker")
+	}
+	plainReceipt := httptest.NewRecorder()
+	engine.ServeHTTP(plainReceipt, httptest.NewRequest("GET", strings.TrimSuffix(first.Header().Get("Location"), "?print=1"), nil))
+	if plainReceipt.Code != 200 || strings.Contains(plainReceipt.Body.String(), "data-auto-print") {
+		t.Fatal("ordinary receipt view should not auto print")
 	}
 	var savedNumber string
 	if err := db.QueryRow("SELECT receipt_number FROM parking_transactions WHERE idempotency_key=?", strings.Repeat("ab", 24)).Scan(&savedNumber); err != nil {
@@ -101,20 +116,27 @@ func TestParkingPaymentCashAndRetry(t *testing.T) {
 	values.Set("key", strings.Repeat("ef", 24))
 	values.Set("payment_method", "noncash")
 	values.Del("cash")
+	for _, invalid := range []string{"", "   ", strings.Repeat("a", 101), "REF\nINVALID"} {
+		values.Set("payment_reference", invalid)
+		if out := pay(); out.Code != 400 {
+			t.Fatalf("invalid noncash reference accepted: %q %d", invalid, out.Code)
+		}
+	}
+	values.Set("payment_reference", "  001234-QRIS-TEST  ")
 	noncash := pay()
 	if noncash.Code != 303 {
 		t.Fatalf("noncash failed: %d %s", noncash.Code, noncash.Body.String())
 	}
-	var method string
-	if err := db.QueryRow("SELECT payment_method,cash_received FROM parking_transactions WHERE idempotency_key=?", values.Get("key")).Scan(&method, &cash); err != nil {
+	var method, reference string
+	if err := db.QueryRow("SELECT payment_method,cash_received,payment_reference FROM parking_transactions WHERE idempotency_key=?", values.Get("key")).Scan(&method, &cash, &reference); err != nil {
 		t.Fatal(err)
 	}
-	if method != "noncash" || cash != 2000 {
+	if method != "noncash" || cash != 2000 || reference != "001234-QRIS-TEST" {
 		t.Fatalf("invalid noncash: %s %d", method, cash)
 	}
 	noncashReceipt := httptest.NewRecorder()
 	engine.ServeHTTP(noncashReceipt, httptest.NewRequest("GET", noncash.Header().Get("Location"), nil))
-	if noncashReceipt.Code != 200 || !strings.Contains(noncashReceipt.Body.String(), "Non tunai") {
+	if noncashReceipt.Code != 200 || !strings.Contains(noncashReceipt.Body.String(), "Non tunai") || !strings.Contains(noncashReceipt.Body.String(), "001234-QRIS-TEST") {
 		t.Fatal("noncash receipt missing method")
 	}
 	if _, err := db.Exec("INSERT INTO stores(id,code,name,address) VALUES(2,'OTHER','Store lain','Alamat')"); err != nil {
@@ -133,6 +155,22 @@ func TestParkingPaymentCashAndRetry(t *testing.T) {
 	}
 	if strings.Contains(history.Body.String(), "PK-"+time.Now().UTC().Format("20060102")+"-"+strings.Repeat("ab", 24)) {
 		t.Fatal("cash transaction leaked into noncash filter")
+	}
+	if !strings.Contains(history.Body.String(), "Ref: 001234-QRIS-TEST") {
+		t.Fatal("history missing payment reference")
+	}
+	referenceSearch := httptest.NewRecorder()
+	engine.ServeHTTP(referenceSearch, httptest.NewRequest("GET", "/parking?q=001234-QRIS-TEST", nil))
+	if referenceSearch.Code != 200 || !strings.Contains(referenceSearch.Body.String(), "Ref: 001234-QRIS-TEST") {
+		t.Fatal("reference search failed")
+	}
+	cashHistory := httptest.NewRecorder()
+	engine.ServeHTTP(cashHistory, httptest.NewRequest("GET", "/parking?method=cash", nil))
+	if cashHistory.Code != 200 || !strings.Contains(cashHistory.Body.String(), `class="history-amount history-cash">Rp 5.000</td>`) || !strings.Contains(cashHistory.Body.String(), `class="history-amount history-change">Rp 3.000</td>`) {
+		t.Fatalf("cash history missing original tender or change: %d %s", cashHistory.Code, cashHistory.Body.String())
+	}
+	if !strings.Contains(history.Body.String(), `class="history-amount history-cash">&mdash;</td>`) || !strings.Contains(history.Body.String(), `class="history-amount history-change">&mdash;</td>`) {
+		t.Fatal("noncash history displays cash tender or change")
 	}
 	invalidDate := httptest.NewRecorder()
 	engine.ServeHTTP(invalidDate, httptest.NewRequest("GET", "/parking?start=2026-12-31&end=2026-01-01", nil))

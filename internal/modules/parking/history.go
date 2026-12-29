@@ -1,6 +1,7 @@
 package parking
 
 import (
+	"database/sql"
 	"github.com/gin-gonic/gin"
 	"mk_parkir_v2/internal/http/response"
 	"net/url"
@@ -84,9 +85,9 @@ func (h *Handler) history(c *gin.Context, export bool) {
 		args = append(args, list.RateID)
 	}
 	if list.Query != "" {
-		where += " AND (receipt_number LIKE ? OR cashier_name_snapshot LIKE ? OR parking_rate_name_snapshot LIKE ? OR CONCAT(store_code_snapshot,'-',DATE_FORMAT(paid_at,'%y%m%d'),'-',LPAD(id,GREATEST(6,CHAR_LENGTH(id)),'0')) LIKE ?)"
+		where += " AND (receipt_number LIKE ? OR cashier_name_snapshot LIKE ? OR parking_rate_name_snapshot LIKE ? OR payment_reference LIKE ? OR CONCAT(store_code_snapshot,'-',DATE_FORMAT(paid_at,'%y%m%d'),'-',LPAD(id,GREATEST(6,CHAR_LENGTH(id)),'0')) LIKE ?)"
 		q := "%" + list.Query + "%"
-		args = append(args, q, q, q, q)
+		args = append(args, q, q, q, q, q)
 	}
 	var start, end time.Time
 	if list.Start != "" {
@@ -137,7 +138,7 @@ func (h *Handler) history(c *gin.Context, export bool) {
 	}
 	offset := (list.Page - 1) * 20
 	queryArgs := append(append([]any{}, args...), offset)
-	rows, err := h.DB.QueryContext(c.Request.Context(), "SELECT t.id,t.receipt_number,t.parking_rate_name_snapshot,t.cashier_name_snapshot,t.paid_at,t.amount_rupiah,t.payment_method,t.store_code_snapshot,t.status,t.cancellation_reason,COALESCE(f.id,0) FROM (SELECT * FROM parking_transactions WHERE "+where+") t LEFT JOIN parking_refunds f ON f.transaction_id=t.id ORDER BY t.paid_at DESC,t.id DESC LIMIT 20 OFFSET ?", queryArgs...)
+	rows, err := h.DB.QueryContext(c.Request.Context(), "SELECT t.id,t.receipt_number,t.parking_rate_name_snapshot,t.cashier_name_snapshot,t.paid_at,t.amount_rupiah,t.cash_received,t.payment_method,t.payment_reference,t.store_code_snapshot,t.status,t.cancellation_reason,COALESCE(f.id,0) FROM (SELECT * FROM parking_transactions WHERE "+where+") t LEFT JOIN parking_refunds f ON f.transaction_id=t.id ORDER BY t.paid_at DESC,t.id DESC LIMIT 20 OFFSET ?", queryArgs...)
 	if err != nil {
 		h.Render.ServerError(c, err)
 		return
@@ -146,9 +147,15 @@ func (h *Handler) history(c *gin.Context, export bool) {
 	for rows.Next() {
 		var r Receipt
 		var paid time.Time
-		if err = rows.Scan(&r.ID, &r.Number, &r.Rate, &r.Cashier, &paid, &r.Amount, &r.Method, &r.StoreCode, &r.Status, &r.Reason, &r.Refund.ID); err != nil {
+		var cash sql.NullInt64
+		if err = rows.Scan(&r.ID, &r.Number, &r.Rate, &r.Cashier, &paid, &r.Amount, &cash, &r.Method, &r.Reference, &r.StoreCode, &r.Status, &r.Reason, &r.Refund.ID); err != nil {
 			h.Render.ServerError(c, err)
 			return
+		}
+		r.CashRecorded = r.Method == "cash" && cash.Valid
+		if r.CashRecorded {
+			r.Cash = cash.Int64
+			r.Change = r.Cash - r.Amount
 		}
 		r.Time = paid.In(loc).Format("02/01/2006 15:04:05")
 		r.Number = displayNumber(r.Number, r.StoreCode, r.ID, paid)

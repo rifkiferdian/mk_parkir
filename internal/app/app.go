@@ -73,6 +73,7 @@ func Router(db *sql.DB, cfg config.Config) (http.Handler, error) {
 	rates.Routes(protected, authentication.Permission("parkingrates.manage"))
 	shifts := &shift.Handler{Service: &shift.Service{DB: db}, Render: render}
 	protected.GET("/shifts", authentication.Permission("shifts.view"), shifts.Index)
+	protected.GET("/shifts/:id/receipt", authentication.Permission("shifts.view"), shifts.ClosingReceipt)
 	protected.GET("/shifts/:id/transactions.pdf", authentication.Permission("shifts.print"), shifts.PrintTransactions)
 	protected.GET("/shifts/:id", authentication.Permission("shifts.view"), shifts.Detail)
 	protected.POST("/shifts", authentication.Permission("shifts.manage"), shifts.Open)

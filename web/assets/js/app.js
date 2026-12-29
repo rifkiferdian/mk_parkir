@@ -195,6 +195,7 @@ document.querySelectorAll('[data-edit-rate]').forEach((button) => {
 const paymentForm = document.querySelector('[data-parking-payment]');
 if (paymentForm) {
   const cashInput = paymentForm.elements.namedItem('cash_display');
+  const referenceInput = paymentForm.elements.namedItem('payment_reference');
   const cashValue = paymentForm.elements.namedItem('cash');
   const rates = [...paymentForm.querySelectorAll('[name="rate_id"]')];
   const payButton = paymentForm.querySelector('[data-pay-button]');
@@ -209,12 +210,13 @@ if (paymentForm) {
     <dl class="receipt-summary">
       <div><dt>Tarif parkir</dt><dd data-confirm-rate></dd></div>
       <div><dt>Metode</dt><dd data-confirm-method></dd></div>
+      <div data-confirm-reference-row hidden><dt>No. referensi</dt><dd data-confirm-reference></dd></div>
       <div><dt>Total bayar</dt><dd data-confirm-total></dd></div>
       <div><dt>Uang diterima</dt><dd data-confirm-cash></dd></div>
       <div><dt>Kembalian</dt><dd data-confirm-change></dd></div>
     </dl>
     <p data-confirm-note></p>
-    <div class="rate-actions"><button type="button" class="button button-subtle" data-confirm-edit>Perbaiki input <kbd>Esc</kbd></button><button type="button" class="button button-primary" data-confirm-pay>Ya, simpan <kbd>Enter</kbd></button></div>`;
+    <div class="rate-actions"><button type="button" class="button button-subtle" data-confirm-edit>Perbaiki input <kbd>Esc</kbd></button><button type="button" class="button button-primary" data-confirm-pay>Ya, simpan & cetak <kbd>Enter</kbd></button></div>`;
   document.body.append(paymentConfirmation);
   paymentConfirmation.querySelector('[data-confirm-edit]').addEventListener('click', () => paymentConfirmation.close());
   paymentConfirmation.addEventListener('close', () => { if (!submitting) focusPayment(); });
@@ -228,6 +230,11 @@ if (paymentForm) {
     const amount = Number(selected?.dataset.amount || 0);
     const noncash = paymentForm.elements.namedItem('payment_method').value === 'noncash';
     cashInput.disabled = noncash;
+    referenceInput.disabled = !noncash;
+    referenceInput.required = noncash;
+    paymentForm.querySelector('[data-reference-section]').hidden = !noncash;
+    const reference = referenceInput.value.trim();
+    referenceInput.setCustomValidity(noncash && (!reference || [...reference].length > 100 || /[\x00-\x1f\x7f]/.test(reference)) ? 'Isi nomor referensi non tunai, maksimal 100 karakter.' : '');
     paymentForm.querySelector('[data-cash-section]').hidden = noncash;
     paymentForm.querySelector('[data-noncash-note]').hidden = !noncash;
     paymentForm.querySelector('.payment-change').hidden = noncash;
@@ -239,15 +246,15 @@ if (paymentForm) {
     paymentForm.querySelector('[data-change-label]').textContent = cash < amount ? 'Uang kurang' : 'Kembalian';
     paymentForm.querySelector('[data-payment-change]').textContent = money(Math.abs(cash - amount));
     paymentForm.querySelector('.payment-change').classList.toggle('insufficient', cash < amount);
-    payButton.disabled = submitting || !selected || (!noncash && (cashInput.value === '' || !Number.isSafeInteger(cash) || cash < amount));
+    payButton.disabled = submitting || !selected || (noncash && !referenceInput.validity.valid) || (!noncash && (cashInput.value === '' || !Number.isSafeInteger(cash) || cash < amount));
     cashInput.setCustomValidity(!noncash && cashInput.value !== '' && (!Number.isSafeInteger(cash) || cash < amount) ? 'Uang diterima harus berupa rupiah bulat dan cukup untuk membayar tarif.' : '');
   }
   function focusPayment() {
-    if (cashInput.disabled) { payButton.focus(); return; }
+    if (cashInput.disabled) { referenceInput.focus(); referenceInput.select(); return; }
     cashInput.focus(); cashInput.select();
   }
   function exactCash() {
-    if (cashInput.disabled) { payButton.focus(); return; }
+    if (cashInput.disabled) { referenceInput.focus(); referenceInput.select(); return; }
     cashInput.value = new Intl.NumberFormat('id-ID').format(Number(rates.find((rate) => rate.checked)?.dataset.amount || 0));
     updatePayment();
     cashInput.focus();
@@ -264,11 +271,11 @@ if (paymentForm) {
     } else if (event.target.matches('[name="payment_method"]')) {
       event.preventDefault();
       focusPayment();
-    } else if (event.target === cashInput) {
+    } else if (event.target === cashInput || event.target === referenceInput) {
       event.preventDefault();
       updatePayment();
       if (!payButton.disabled && paymentForm.reportValidity()) paymentForm.requestSubmit(payButton);
-      else cashInput.reportValidity();
+      else event.target.reportValidity();
     }
   });
   cashInput.addEventListener('input', () => {
@@ -286,14 +293,19 @@ if (paymentForm) {
   });
   paymentForm.addEventListener('input', updatePayment);
   paymentForm.addEventListener('change', updatePayment);
-  paymentForm.querySelector('[data-exact-cash]').addEventListener('click', exactCash);
+
   document.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.metaKey || document.querySelector('dialog[open]')) return;
     if (event.altKey && /^[1-9]$/.test(event.key)) {
       const rate = rates[Number(event.key) - 1];
       if (rate) { event.preventDefault(); rate.checked = true; updatePayment(); rate.focus(); }
     }
-    if (event.key === 'F2') { event.preventDefault(); focusPayment(); }
+    if (event.key === 'F1' && !event.altKey && !event.shiftKey) {
+      event.preventDefault();
+      (rates.find((rate) => rate.checked) || rates[0])?.focus();
+    }
+    if (event.key === 'F3') { event.preventDefault(); focusPayment(); }
+    if (event.key === 'F2' && !event.altKey && !event.shiftKey) { event.preventDefault(); focusMethod(); }
     if (event.key === 'F4') { event.preventDefault(); exactCash(); }
   });
   paymentForm.addEventListener('submit', (event) => {
@@ -308,10 +320,14 @@ if (paymentForm) {
       const values = {
         rate: selected.closest('label').querySelector('strong').textContent,
         method: noncash ? 'Non tunai' : 'Tunai',
+        reference: noncash ? referenceInput.value.trim() : '',
         total: money(amount), cash: money(cash), change: money(cash - amount),
         note: noncash ? 'Pastikan pembayaran non tunai sudah diterima.' : 'Pastikan uang yang diterima sesuai dengan input di atas.',
       };
       for (const [key, value] of Object.entries(values)) paymentConfirmation.querySelector(`[data-confirm-${key}]`).textContent = value;
+      paymentConfirmation.querySelector('[data-confirm-reference-row]').hidden = !noncash;
+      paymentConfirmation.querySelector('[data-confirm-cash]').closest('div').hidden = noncash;
+      paymentConfirmation.querySelector('[data-confirm-change]').closest('div').hidden = noncash;
       paymentConfirmation.showModal();
       paymentConfirmation.querySelector('[data-confirm-pay]').focus();
       return;
@@ -328,6 +344,17 @@ const printReceipt = document.querySelector('[data-print-receipt]');
 if (printReceipt) {
   if (document.body.classList.contains('cashier-app')) document.querySelector('[data-next-payment]')?.focus();
   printReceipt.addEventListener('click', () => window.print());
+  if (printReceipt.hasAttribute('data-auto-print')) {
+    const receiptURL = new URL(window.location.href);
+    receiptURL.searchParams.delete('print');
+    window.history.replaceState(null, '', receiptURL.pathname + receiptURL.search + receiptURL.hash);
+    const autoPrint = async () => {
+      await document.fonts.ready;
+      window.print();
+    };
+    if (document.readyState === 'complete') autoPrint();
+    else window.addEventListener('load', autoPrint, { once: true });
+  }
   document.addEventListener('keydown', (event) => {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (event.key === 'F8') { event.preventDefault(); window.print(); }
@@ -698,5 +725,112 @@ if (refundDialog) {
   refundDialog.addEventListener('close', () => {
     controller?.abort();
     source?.focus({preventScroll: true});
+  });
+}
+
+// Escape returns to POS from pages with a back link after open overlays are closed.
+const backToPOS = document.querySelector('[data-back-to-pos]');
+if (backToPOS) {
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || event.repeat) return;
+    if (document.querySelector('dialog[open], details[open]') ||
+        document.body.classList.contains('sidebar-open') || window.Swal?.isVisible()) return;
+    event.preventDefault();
+    window.location.assign(backToPOS.href);
+  }, { capture: true });
+}
+
+const posViewAll = document.querySelector('[data-pos-view-all]');
+if (posViewAll) {
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'F9' || event.defaultPrevented || event.isComposing || event.repeat ||
+        event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    if (document.querySelector('dialog[open]') ||
+        document.body.classList.contains('sidebar-open') || window.Swal?.isVisible()) return;
+    event.preventDefault();
+    window.location.assign(posViewAll.href);
+  });
+}
+
+
+// Keep unused function keys from opening browser actions in the cashier workspace.
+if (document.body.classList.contains('cashier-app')) {
+  document.addEventListener('keydown', (event) => {
+    if (!/^F([1-9]|1[0-2])$/.test(event.key) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    const paymentShortcut = (event.key === 'F1' || event.key === 'F2' || event.key === 'F3' || event.key === 'F4') && document.querySelector('[data-parking-payment]');
+    const historyShortcut = event.key === 'F9' && document.querySelector('[data-pos-view-all]');
+
+    const printShortcut = event.key === 'F8' && document.querySelector('[data-print-receipt], #history-receipt-dialog[open] [data-print-history-receipt]');
+    const shiftDetailShortcut = event.key === 'F5' && document.querySelector('[data-pos-shift-detail]');
+    const shiftHistoryShortcut = event.key === 'F6' && document.querySelector('[data-shift-history-shortcut]');
+    if (paymentShortcut || historyShortcut || printShortcut || shiftDetailShortcut || shiftHistoryShortcut) return;
+    event.preventDefault();
+  }, { capture: true });
+}
+
+const posShiftDetail = document.querySelector('[data-pos-shift-detail]');
+if (posShiftDetail) {
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'F5' || event.isComposing || event.repeat ||
+        event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    if (event.defaultPrevented) return;
+    event.preventDefault();
+    if (document.querySelector('dialog[open], details[open]') ||
+        document.body.classList.contains('sidebar-open') || window.Swal?.isVisible()) return;
+    window.location.assign(posShiftDetail.href);
+  });
+}
+
+const shiftHistoryShortcut = document.querySelector('[data-shift-history-shortcut]');
+if (shiftHistoryShortcut) {
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'F6' || event.defaultPrevented || event.isComposing || event.repeat ||
+        event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+    event.preventDefault();
+    if (document.querySelector('dialog[open], details[open]') ||
+        document.body.classList.contains('sidebar-open') || window.Swal?.isVisible()) return;
+    window.location.assign(shiftHistoryShortcut.href);
+  });
+}
+
+const shiftSelectionForm = document.querySelector('[data-confirm-shift-selection]');
+if (shiftSelectionForm) {
+  let choosingShift = false;
+  shiftSelectionForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (choosingShift) return;
+    const button = event.submitter;
+    if (!button || !['pagi', 'siang'].includes(button.value)) return;
+    choosingShift = true;
+    const label = button.value === 'pagi' ? 'Shift Pagi' : 'Shift Siang';
+    let submitted = false;
+    try {
+      const accepted = window.Swal
+        ? (await Swal.fire({
+            title: 'Konfirmasi pilihan shift',
+            text: 'Apakah Anda benar memilih ' + label + '? Periksa kembali sebelum masuk POS.',
+            icon: 'question', showCancelButton: true,
+            confirmButtonText: 'Ya, pilih ' + label, cancelButtonText: 'Pilih ulang',
+            confirmButtonColor: orange, cancelButtonColor: '#64748b',
+            reverseButtons: true, focusCancel: true,
+          })).isConfirmed
+        : window.confirm('Apakah Anda benar memilih ' + label + '?');
+      if (!accepted) return;
+      const period = document.createElement('input');
+      period.type = 'hidden'; period.name = 'period'; period.value = button.value;
+      period.dataset.confirmedShiftPeriod = '';
+      shiftSelectionForm.append(period);
+      shiftSelectionForm.querySelectorAll('button[type="submit"]').forEach((item) => { item.disabled = true; });
+      button.setAttribute('aria-busy', 'true');
+      submitted = true;
+      shiftSelectionForm.submit();
+    } finally {
+      if (!submitted) { choosingShift = false; button.focus(); }
+    }
+  });
+  window.addEventListener('pageshow', () => {
+    choosingShift = false;
+    shiftSelectionForm.querySelectorAll('[data-confirmed-shift-period]').forEach((input) => input.remove());
+    shiftSelectionForm.querySelectorAll('button[type="submit"]').forEach((button) => { button.disabled = false; button.removeAttribute('aria-busy'); });
   });
 }

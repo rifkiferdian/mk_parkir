@@ -17,6 +17,7 @@ type Store struct {
 type Identity struct {
 	User              User
 	SessionID         uint64
+	SelectedShiftID   uint64
 	Superadmin        bool
 	CrossStoreReports bool
 	Stores            []Store

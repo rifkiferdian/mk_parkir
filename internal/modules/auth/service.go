@@ -159,13 +159,18 @@ func (s *Service) Identity(ctx context.Context, token string) (*access.Identity,
 		return nil, sql.ErrNoRows
 	}
 	var user access.User
-	var sessionID uint64
+	var sessionID, selectedShiftID uint64
 	var store sql.NullInt64
-	err := s.DB.QueryRowContext(ctx, `SELECT u.id,u.name,u.username,s.id,s.active_store_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP(6) AND u.is_active=1`, HashToken(token)).Scan(&user.ID, &user.Name, &user.Username, &sessionID, &store)
+	err := s.DB.QueryRowContext(ctx, `SELECT u.id,u.name,u.username,s.id,s.active_store_id,COALESCE(s.selected_shift_id,0) FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>UTC_TIMESTAMP(6) AND u.is_active=1`, HashToken(token)).Scan(&user.ID, &user.Name, &user.Username, &sessionID, &store, &selectedShiftID)
 	if err != nil {
 		return nil, err
 	}
-	return s.Access.Resolve(ctx, user, sessionID, store)
+	identity, err := s.Access.Resolve(ctx, user, sessionID, store)
+	if err != nil {
+		return nil, err
+	}
+	identity.SelectedShiftID = selectedShiftID
+	return identity, nil
 }
 
 func (s *Service) Logout(ctx context.Context, token string) error {
@@ -184,6 +189,6 @@ func (s *Service) SwitchStore(ctx context.Context, identity *access.Identity, st
 	if !allowed {
 		return ErrStoreAccess
 	}
-	_, err := s.DB.ExecContext(ctx, `UPDATE sessions SET active_store_id=? WHERE id=? AND user_id=?`, storeID, identity.SessionID, identity.User.ID)
+	_, err := s.DB.ExecContext(ctx, `UPDATE sessions SET active_store_id=?,selected_shift_id=NULL WHERE id=? AND user_id=?`, storeID, identity.SessionID, identity.User.ID)
 	return err
 }

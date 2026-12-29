@@ -58,7 +58,7 @@ func (r *Renderer) HTML(c *gin.Context, status int, name string, data gin.H) {
 		data["HomePath"] = identity.HomePath()
 		source := Menus
 		if identity.CashierMode() {
-			source = []Menu{{Label: "POS", Path: "/parking/new", Icon: "fa-square-parking", Permission: "parking.pay"}, {Label: "Shift Saya", Path: "/shifts", Icon: "fa-cash-register", Permission: "shifts.view"}}
+			source = []Menu{{Label: "POS", Path: "/parking/new", Icon: "fa-square-parking", Permission: "parking.pay"}}
 			nav, _ := data["NavPath"].(string)
 			if strings.HasPrefix(nav, "/parking") {
 				data["NavPath"] = "/parking/new"

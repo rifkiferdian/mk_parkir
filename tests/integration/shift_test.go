@@ -59,6 +59,7 @@ func TestCashierShiftLifecycle(t *testing.T) {
 	engine.GET("/shifts", handler.Index)
 	engine.POST("/shifts", handler.Open)
 	engine.GET("/shifts/:id", handler.Detail)
+	engine.GET("/shifts/:id/receipt", handler.ClosingReceipt)
 	engine.POST("/shifts/:id/close", handler.Close)
 	engine.POST("/shifts/:id/approve", handler.Approve)
 	payments.Routes(engine.Group("/"), func(c *gin.Context) { c.Next() })
@@ -75,9 +76,9 @@ func TestCashierShiftLifecycle(t *testing.T) {
 	if out := request("GET", "/parking/new", nil); out.Code != 303 || out.Header().Get("Location") != "/shifts?required=1" {
 		t.Fatal("payment page allowed without shift")
 	}
-	opened := request("POST", "/shifts", url.Values{"opening_cash": {"100.000"}})
-	if opened.Code != 303 {
-		t.Fatalf("opening failed: %d %s", opened.Code, opened.Body.String())
+	// Retain manual reconciliation coverage for existing shifts.
+	if _, err := service.Open(context.Background(), cashier, 100000, nil); err != nil {
+		t.Fatalf("opening failed: %v", err)
 	}
 	var id uint64
 	if err := db.QueryRow("SELECT id FROM cashier_shifts WHERE cashier_id=1 AND status='open'").Scan(&id); err != nil {
@@ -89,6 +90,9 @@ func TestCashierShiftLifecycle(t *testing.T) {
 	if _, err := service.Open(context.Background(), cashier, -1, nil); !errors.Is(err, shift.ErrInput) {
 		t.Fatal("negative opening cash allowed")
 	}
+	if out := request("GET", fmt.Sprintf("/shifts/%d/receipt", id), nil); out.Code != 409 {
+		t.Fatal("open shift closing receipt allowed")
+	}
 	values := url.Values{"store_id": {"1"}, "rate_id": {"1"}, "quoted_amount": {"2000"}, "cash": {"5000"}, "shift_id": {fmt.Sprint(id)}, "key": {strings.Repeat("ab", 24)}}
 	payment := request("POST", "/parking/pay", values)
 	if payment.Code != 303 {
@@ -98,6 +102,7 @@ func TestCashierShiftLifecycle(t *testing.T) {
 	values.Set("rate_id", "2")
 	values.Set("quoted_amount", "3000")
 	values.Set("payment_method", "noncash")
+	values.Set("payment_reference", "SHIFT-REF-001")
 	values.Del("cash")
 	if out := request("POST", "/parking/pay", values); out.Code != 303 {
 		t.Fatalf("noncash failed: %d %s", out.Code, out.Body.String())
@@ -115,9 +120,34 @@ func TestCashierShiftLifecycle(t *testing.T) {
 	if err = service.Close(context.Background(), cashier, id, 101000, "", nil); !errors.Is(err, shift.ErrInput) {
 		t.Fatal("missing discrepancy reason accepted")
 	}
-	closed := request("POST", fmt.Sprintf("/shifts/%d/close", id), url.Values{"counted_cash": {"101.000"}, "note": {"Selisih kurang 1.000"}})
+	closed := request("POST", fmt.Sprintf("/shifts/%d/close", id), url.Values{"counted_cash": {"101.000"}, "note": {"Selisih kurang 1.000"}, "print_receipt": {"1"}})
 	if closed.Code != 303 {
 		t.Fatalf("closing failed: %d %s", closed.Code, closed.Body.String())
+	}
+	if closed.Header().Get("Location") != fmt.Sprintf("/shifts/%d/receipt?print=1", id) {
+		t.Fatal("closing did not redirect to printable receipt")
+	}
+	receipt := request("GET", closed.Header().Get("Location"), nil)
+	if receipt.Code != 200 {
+		t.Fatalf("closing receipt failed: %d %s", receipt.Code, receipt.Body.String())
+	}
+	for _, text := range []string{"BUKTI TUTUP SHIFT", "Uang riil", "Rp 101.000", "Rp 2.000", "Rp 3.000", "Rp 5.000", "Rp -1.000", "data-auto-print"} {
+		if !strings.Contains(receipt.Body.String(), text) {
+			t.Fatalf("closing receipt missing %q", text)
+		}
+	}
+	actor = other
+	if out := request("GET", fmt.Sprintf("/shifts/%d/receipt", id), nil); out.Code != 404 {
+		t.Fatal("other cashier can print closing receipt")
+	}
+	actor = resolve(2, 2)
+	if out := request("GET", fmt.Sprintf("/shifts/%d/receipt", id), nil); out.Code != 404 {
+		t.Fatal("closing receipt escaped active store")
+	}
+	actor = cashier
+	reprint := request("GET", fmt.Sprintf("/shifts/%d/receipt", id), nil)
+	if reprint.Code != 200 || strings.Contains(reprint.Body.String(), "data-auto-print") {
+		t.Fatal("ordinary closing receipt view should not auto print")
 	}
 	current, err = service.Get(context.Background(), cashier, id)
 	if err != nil || current.Status != "closed" || current.Difference != -1000 || current.Counted == nil || *current.Counted != 101000 {
@@ -214,6 +244,7 @@ func TestCashierShiftLifecycle(t *testing.T) {
 	if err != nil || current.Status != "closed" || current.Expected != 50000+actualCash || current.Difference != -actualCash {
 		t.Fatalf("concurrent closure inconsistent: %+v %v", current, err)
 	}
+	actor = supervisor
 	list := request("GET", "/shifts", nil)
 	if list.Code != 200 || !strings.Contains(list.Body.String(), "Menunggu pemeriksaan") {
 		t.Fatalf("list render failed: %d %s", list.Code, list.Body.String())

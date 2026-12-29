@@ -42,20 +42,22 @@ func (h *Handler) PrintTransactions(c *gin.Context) {
 		h.fail(c, err)
 		return
 	}
-	c.Header("Content-Disposition", fmt.Sprintf("inline; filename=riwayat-shift-%d.pdf", id))
+	c.Header("Content-Disposition", "inline; filename=riwayat-transaksi.pdf")
 	c.Data(200, "application/pdf", data)
 }
 func transactionPDF(report TransactionReport, printedBy string, printedAt time.Time, appName string) ([]byte, error) {
-	pdf := gofpdf.New("L", "mm", "A4", "")
+	const contentWidth = 186.0
+	const pageBottom = 283.0
+	pdf := gofpdf.New("P", "mm", "A4", "")
 	pdf.SetMargins(12, 12, 12)
 	pdf.SetAutoPageBreak(false, 14)
 	pdf.AddUTF8FontFromBytes("Go", "", goregular.TTF)
 	pdf.AddUTF8FontFromBytes("Go", "B", gobold.TTF)
-	pdf.SetTitle(fmt.Sprintf("Riwayat transaksi shift #%d", report.Shift.ID), true)
+	pdf.SetTitle("Riwayat Transaksi", true)
 	pdf.SetAuthor(appName, true)
 	pdf.SetCreationDate(printedAt)
 	pdf.AliasNbPages("")
-	widths := []float64{10, 58, 39, 65, 27, 42, 32}
+	widths := []float64{8, 40, 30, 35, 20, 29, 24}
 	headers := []string{"No.", "Nomor struk", "Waktu pembayaran", "Tarif parkir", "Metode", "Nominal", "Status"}
 	tableHeader := func() {
 		pdf.SetFont("Go", "B", 9)
@@ -81,11 +83,11 @@ func transactionPDF(report TransactionReport, printedBy string, printedAt time.T
 		pdf.SetXY(12, 10)
 		pdf.SetFont("Go", "B", 14)
 		pdf.SetTextColor(15, 23, 42)
-		pdf.CellFormat(273, 8, fmt.Sprintf("Riwayat Transaksi Shift #%d", report.Shift.ID), "", 1, "L", false, 0, "")
+		pdf.CellFormat(contentWidth, 8, "Riwayat Transaksi", "", 1, "L", false, 0, "")
 		pdf.SetFont("Go", "", 9)
 		pdf.SetTextColor(71, 85, 105)
-		pdf.MultiCell(273, 5, report.StoreCode+" - "+report.StoreName, "", "L", false)
-		pdf.MultiCell(273, 5, "Kasir: "+report.Shift.Cashier+" | Status: "+status, "", "L", false)
+		pdf.MultiCell(contentWidth, 5, report.StoreCode+" - "+report.StoreName, "", "L", false)
+		pdf.MultiCell(contentWidth, 5, "Kasir: "+report.Shift.Cashier+" | Status: "+status, "", "L", false)
 		pdf.Ln(3)
 		if pdf.PageNo() > 1 {
 			tableHeader()
@@ -95,8 +97,8 @@ func transactionPDF(report TransactionReport, printedBy string, printedAt time.T
 		pdf.SetY(-11)
 		pdf.SetFont("Go", "", 8)
 		pdf.SetTextColor(100, 116, 139)
-		pdf.CellFormat(225, 5, "Zona waktu "+report.Timezone+" | Dicetak "+printedAt.Format("02/01/2006 15:04:05"), "", 0, "L", false, 0, "")
-		pdf.CellFormat(48, 5, fmt.Sprintf("Halaman %d/{nb}", pdf.PageNo()), "", 0, "R", false, 0, "")
+		pdf.CellFormat(contentWidth-41, 5, "Zona waktu "+report.Timezone+" | Dicetak "+printedAt.Format("02/01/2006 15:04:05"), "", 0, "L", false, 0, "")
+		pdf.CellFormat(41, 5, fmt.Sprintf("Halaman %d/{nb}", pdf.PageNo()), "", 0, "R", false, 0, "")
 	})
 	pdf.AddPage()
 	pdf.SetFont("Go", "", 9)
@@ -105,41 +107,44 @@ func transactionPDF(report TransactionReport, printedBy string, printedAt time.T
 	if closed == "" {
 		closed = "Masih berjalan"
 	}
-	pdf.MultiCell(273, 5, "Dibuka: "+report.Shift.Opened+" | Ditutup: "+closed, "", "L", false)
-	pdf.MultiCell(273, 5, "Dicetak oleh: "+printedBy, "", "L", false)
+	pdf.MultiCell(contentWidth, 5, "Dibuka: "+report.Shift.Opened+" | Ditutup: "+closed, "", "L", false)
+	pdf.MultiCell(contentWidth, 5, "Dicetak oleh: "+printedBy, "", "L", false)
 	pdf.Ln(4)
 	labels := []string{"Modal awal", "Tunai terbayar", "Non tunai terbayar", "Pendapatan", "Transaksi terbayar", "Transaksi batal"}
 	values := []string{response.Rupiah(report.Shift.Opening), response.Rupiah(report.Shift.Cash), response.Rupiah(report.Shift.Noncash), response.Rupiah(report.Revenue), strconv.Itoa(report.Shift.Paid), strconv.Itoa(report.Shift.Cancelled)}
 	x, y := pdf.GetXY()
+	const summaryWidth = contentWidth / 3
 	for i, label := range labels {
-		pdf.SetXY(x+float64(i)*45.5, y)
+		columnX := x + float64(i%3)*summaryWidth
+		rowY := y + float64(i/3)*18
+		pdf.SetXY(columnX, rowY)
 		pdf.SetFont("Go", "", 8)
 		pdf.SetTextColor(100, 116, 139)
-		pdf.CellFormat(45.5, 5, label, "", 0, "L", false, 0, "")
-		pdf.SetXY(x+float64(i)*45.5, y+6)
+		pdf.CellFormat(summaryWidth, 5, label, "", 0, "L", false, 0, "")
+		pdf.SetXY(columnX, rowY+6)
 		pdf.SetFont("Go", "B", 11)
 		pdf.SetTextColor(15, 23, 42)
-		pdf.CellFormat(45.5, 6, values[i], "", 0, "L", false, 0, "")
+		pdf.CellFormat(summaryWidth, 6, values[i], "", 0, "L", false, 0, "")
 	}
-	pdf.SetXY(12, y+18)
+	pdf.SetXY(12, y+36)
 	if report.Shift.Counted != nil {
 		pdf.SetFont("Go", "", 9)
 		pdf.SetTextColor(71, 85, 105)
-		pdf.MultiCell(273, 5, "Kas seharusnya: "+response.Rupiah(report.Shift.Expected)+" | Uang fisik saat tutup: "+response.Rupiah(*report.Shift.Counted)+" | Selisih: "+response.Rupiah(report.Shift.Difference), "", "L", false)
+		pdf.MultiCell(contentWidth, 5, "Kas seharusnya: "+response.Rupiah(report.Shift.Expected)+" | Uang fisik saat tutup: "+response.Rupiah(*report.Shift.Counted)+" | Selisih: "+response.Rupiah(report.Shift.Difference), "", "L", false)
 	}
 	if report.Shift.ClosingNote != "" {
 		pdf.SetFont("Go", "", 9)
-		pdf.MultiCell(273, 5, "Catatan kasir: "+report.Shift.ClosingNote, "", "L", false)
+		pdf.MultiCell(contentWidth, 5, "Catatan kasir: "+report.Shift.ClosingNote, "", "L", false)
 	}
 	if report.Shift.Status == "approved" {
 		pdf.SetFont("Go", "", 9)
-		pdf.MultiCell(273, 5, "Disetujui oleh: "+report.Shift.Approver+" | "+report.Shift.Approved, "", "L", false)
+		pdf.MultiCell(contentWidth, 5, "Disetujui oleh: "+report.Shift.Approver+" | "+report.Shift.Approved, "", "L", false)
 	}
 	pdf.Ln(3)
 	tableHeader()
 	if len(report.Transactions) == 0 {
 		pdf.SetFont("Go", "", 9)
-		pdf.CellFormat(273, 12, "Belum ada transaksi pada shift ini.", "B", 1, "C", false, 0, "")
+		pdf.CellFormat(contentWidth, 12, "Belum ada transaksi pada periode ini.", "B", 1, "C", false, 0, "")
 	}
 	for index, item := range report.Transactions {
 		pdf.SetFont("Go", "", 9)
@@ -160,7 +165,7 @@ func transactionPDF(report TransactionReport, printedBy string, printedAt time.T
 				height = h
 			}
 		}
-		if pdf.GetY()+height > 195 {
+		if pdf.GetY()+height > pageBottom {
 			pdf.AddPage()
 			pdf.SetFont("Go", "", 9)
 		}
@@ -173,7 +178,7 @@ func transactionPDF(report TransactionReport, printedBy string, printedAt time.T
 		} else {
 			pdf.SetFillColor(248, 250, 252)
 		}
-		pdf.Rect(12, rowY, 273, height, "F")
+		pdf.Rect(12, rowY, contentWidth, height, "F")
 		for i, cell := range cells {
 			pdf.SetXY(rowX+2, rowY+2)
 			alignment := "L"
@@ -183,16 +188,16 @@ func transactionPDF(report TransactionReport, printedBy string, printedAt time.T
 			pdf.MultiCell(widths[i]-4, 4.5, cell, "", alignment, false)
 			rowX += widths[i]
 		}
-		pdf.Line(12, rowY+height, 285, rowY+height)
+		pdf.Line(12, rowY+height, 12+contentWidth, rowY+height)
 		pdf.SetXY(12, rowY+height)
 	}
-	if pdf.GetY()+12 > 195 {
+	if pdf.GetY()+12 > pageBottom {
 		pdf.AddPage()
 	}
 	pdf.Ln(3)
 	pdf.SetFont("Go", "", 8)
 	pdf.SetTextColor(100, 116, 139)
-	pdf.MultiCell(273, 4, "Pendapatan dihitung dari transaksi terbayar. Nominal transaksi batal ditampilkan sebagai riwayat dan dikeluarkan dari pendapatan.", "", "L", false)
+	pdf.MultiCell(contentWidth, 4, "Pendapatan dihitung dari transaksi terbayar. Nominal transaksi batal ditampilkan sebagai riwayat dan dikeluarkan dari pendapatan.", "", "L", false)
 	var buffer bytes.Buffer
 	if err := pdf.Output(&buffer); err != nil {
 		return nil, err

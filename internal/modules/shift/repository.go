@@ -9,16 +9,17 @@ import (
 	"time"
 )
 
-const shiftColumns = "s.id,s.store_id,s.cashier_id,s.cashier_name,s.status,s.opening_cash,s.cash_revenue,s.noncash_revenue,s.expected_cash,s.counted_cash,s.difference_cash,s.paid_count,s.cancelled_count,s.closing_note,s.approval_note,COALESCE(u.name,''),s.opened_at,s.closed_at,s.approved_at"
+const shiftColumns = "s.id,s.store_id,s.cashier_id,s.cashier_name,s.status,s.shift_period,s.opening_cash,s.cash_revenue,s.noncash_revenue,s.expected_cash,s.counted_cash,s.difference_cash,s.paid_count,s.cancelled_count,s.closing_note,s.approval_note,COALESCE(u.name,''),s.opened_at,s.closed_at,s.approved_at"
 
 type scanner interface{ Scan(...any) error }
 
 func scanShift(row scanner) (Shift, error) {
 	var shift Shift
-	err := row.Scan(&shift.ID, &shift.StoreID, &shift.CashierID, &shift.Cashier, &shift.Status, &shift.Opening, &shift.Cash, &shift.Noncash, &shift.Expected, &shift.Counted, &shift.Difference, &shift.Paid, &shift.Cancelled, &shift.ClosingNote, &shift.ApprovalNote, &shift.Approver, &shift.OpenedAt, &shift.ClosedAt, &shift.ApprovedAt)
+	err := row.Scan(&shift.ID, &shift.StoreID, &shift.CashierID, &shift.Cashier, &shift.Status, &shift.Period, &shift.Opening, &shift.Cash, &shift.Noncash, &shift.Expected, &shift.Counted, &shift.Difference, &shift.Paid, &shift.Cancelled, &shift.ClosingNote, &shift.ApprovalNote, &shift.Approver, &shift.OpenedAt, &shift.ClosedAt, &shift.ApprovedAt)
 	return shift, err
 }
 func format(shift *Shift, actor *access.Identity) {
+	shift.PeriodLabel = PeriodLabel(shift.Period)
 	loc, err := time.LoadLocation(actor.Store.Timezone)
 	if err != nil {
 		loc = time.UTC
@@ -31,7 +32,7 @@ func format(shift *Shift, actor *access.Identity) {
 		shift.Approved = shift.ApprovedAt.In(loc).Format("02/01/2006 15:04")
 	}
 	shift.CanClose = shift.Status == "open" && shift.CashierID == actor.User.ID && actor.Can("shifts.manage")
-	shift.CanApprove = shift.Status == "closed" && shift.CashierID != actor.User.ID && actor.Can("shifts.approve")
+	shift.CanApprove = shift.Counted != nil && shift.Status == "closed" && shift.CashierID != actor.User.ID && actor.Can("shifts.approve")
 }
 func (s *Service) Get(ctx context.Context, actor *access.Identity, id uint64) (Shift, error) {
 	if actor.Store == nil {
@@ -82,7 +83,7 @@ func (s *Service) List(ctx context.Context, actor *access.Identity, page int) (L
 		where += " AND s.cashier_id=?"
 		args = append(args, actor.User.ID)
 	}
-	err := s.DB.QueryRowContext(ctx, "SELECT COUNT(*),COALESCE(SUM(status='open'),0),COALESCE(SUM(status='closed'),0),COALESCE(SUM(status='approved'),0) FROM cashier_shifts s WHERE "+where, args...).Scan(&list.Total, &list.Open, &list.Closed, &list.Approved)
+	err := s.DB.QueryRowContext(ctx, "SELECT COUNT(*),COALESCE(SUM(status='open'),0),COALESCE(SUM(status='closed' AND counted_cash IS NOT NULL),0),COALESCE(SUM(status='approved'),0) FROM cashier_shifts s WHERE "+where, args...).Scan(&list.Total, &list.Open, &list.Closed, &list.Approved)
 	if err != nil {
 		return list, err
 	}
@@ -193,7 +194,7 @@ func (s *Service) Events(ctx context.Context, actor *access.Identity, id uint64)
 			event.Note = details.Reason
 		}
 		event.Time = at.In(loc).Format("02/01/2006 15:04:05")
-		labels := map[string]string{"shift.opened": "Buka shift", "shift.closed": "Tutup shift", "shift.approved": "Persetujuan", "shift.recalculated": "Hitung ulang setelah pembatalan"}
+		labels := map[string]string{"shift.opened": "Buka shift", "shift.closed": "Tutup shift", "shift.ended": "Periode shift selesai", "shift.approved": "Persetujuan", "shift.recalculated": "Hitung ulang setelah pembatalan"}
 		if label, ok := labels[event.Action]; ok {
 			event.Action = label
 		}

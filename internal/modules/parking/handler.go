@@ -10,10 +10,13 @@ import (
 	"github.com/go-sql-driver/mysql"
 	"mk_parkir_v2/internal/http/response"
 	"mk_parkir_v2/internal/modules/access"
+	"mk_parkir_v2/internal/modules/shift"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 )
 
 type Handler struct {
@@ -30,9 +33,11 @@ type Receipt struct {
 	Status, Reason                                               string
 	StoreCode                                                    string
 	Method                                                       string
+	Reference                                                    string
 	ID                                                           uint64
 	Number, Name, Address, Footer, Cashier, Rate, Timezone, Time string
 	Amount, Cash, Change                                         int64
+	CashRecorded                                                 bool
 }
 
 func token() (string, error) {
@@ -55,7 +60,8 @@ func (h *Handler) page(c *gin.Context, status int, message string) {
 	}
 	var shiftID uint64
 	var shiftOpened time.Time
-	err := h.DB.QueryRowContext(c.Request.Context(), "SELECT id,opened_at FROM cashier_shifts WHERE store_id=? AND cashier_id=? AND status='open'", actor.Store.ID, actor.User.ID).Scan(&shiftID, &shiftOpened)
+	var shiftPeriod string
+	err := h.DB.QueryRowContext(c.Request.Context(), "SELECT id,opened_at,shift_period FROM cashier_shifts WHERE store_id=? AND cashier_id=? AND status='open'", actor.Store.ID, actor.User.ID).Scan(&shiftID, &shiftOpened, &shiftPeriod)
 	if errors.Is(err, sql.ErrNoRows) {
 		c.Redirect(303, "/shifts?required=1")
 		return
@@ -64,7 +70,17 @@ func (h *Handler) page(c *gin.Context, status int, message string) {
 		h.Render.ServerError(c, err)
 		return
 	}
-	rows, err := h.DB.QueryContext(c.Request.Context(), "SELECT id,name,icon,amount_rupiah FROM parking_rates WHERE store_id=? AND is_active=1 ORDER BY name,id", actor.Store.ID)
+	if actor.CashierMode() && actor.SessionID > 0 {
+		loc, e := time.LoadLocation(actor.Store.Timezone)
+		if e != nil {
+			loc = time.UTC
+		}
+		if actor.SelectedShiftID != shiftID || shiftPeriod == "" || shiftOpened.In(loc).Format("2006-01-02") != time.Now().In(loc).Format("2006-01-02") {
+			c.Redirect(303, "/shifts?required=1")
+			return
+		}
+	}
+	rows, err := h.DB.QueryContext(c.Request.Context(), "SELECT id,name,icon,amount_rupiah FROM parking_rates WHERE store_id=? AND is_active=1 ORDER BY CASE WHEN LOWER(TRIM(name))='motor' OR icon='fa-motorcycle' THEN 0 ELSE 1 END,name,id", actor.Store.ID)
 	if err != nil {
 		h.Render.ServerError(c, err)
 		return
@@ -106,7 +122,7 @@ func (h *Handler) page(c *gin.Context, status int, message string) {
 	if e != nil {
 		loc = time.UTC
 	}
-	recent, err := h.recentTransactions(c.Request.Context(), actor.Store.ID, actor.User.ID, shiftID, loc)
+	recent, err := h.recentTransactions(c.Request.Context(), actor.Store.ID, actor.User.ID, loc)
 	if err != nil {
 		h.Render.ServerError(c, err)
 		return
@@ -115,9 +131,13 @@ func (h *Handler) page(c *gin.Context, status int, message string) {
 	if actor.CashierMode() {
 		title = "POS Parkir"
 	}
-	h.Render.HTML(c, status, "parking-payment", gin.H{"Title": title, "Recent": recent, "ShiftStarted": shiftStarted, "ShiftSales": shiftSales, "ShiftTransactions": shiftTransactions, "Rates": rates, "Key": key, "ShiftID": shiftID, "Error": message})
+	h.Render.HTML(c, status, "parking-payment", gin.H{"Title": title, "Recent": recent, "ShiftStarted": shiftStarted, "ShiftLabel": shift.PeriodLabel(shiftPeriod), "ShiftSales": shiftSales, "ShiftTransactions": shiftTransactions, "Rates": rates, "Key": key, "ShiftID": shiftID, "Error": message, "PaymentMethod": c.PostForm("payment_method"), "PaymentReference": c.PostForm("payment_reference")})
 }
 func (h *Handler) Pay(c *gin.Context) {
+	printSuffix := ""
+	if c.PostForm("auto_print") == "1" {
+		printSuffix = "?print=1"
+	}
 	actor := response.Identity(c)
 	if actor.Store == nil {
 		h.Render.Error(c, 400, "Pilih store terlebih dahulu.")
@@ -135,7 +155,13 @@ func (h *Handler) Pay(c *gin.Context) {
 		h.page(c, 400, "Pilih metode pembayaran yang tersedia.")
 		return
 	}
+	reference := ""
 	if method == "noncash" {
+		reference = strings.TrimSpace(c.PostForm("payment_reference"))
+		if reference == "" || utf8.RuneCountInString(reference) > 100 || strings.IndexFunc(reference, unicode.IsControl) >= 0 {
+			h.page(c, 400, "Nomor referensi non tunai wajib diisi, maksimal 100 karakter.")
+			return
+		}
 		cash = 0
 		e3 = nil
 	}
@@ -143,6 +169,10 @@ func (h *Handler) Pay(c *gin.Context) {
 	decoded, e4 := hex.DecodeString(key)
 	if e1 != nil || e2 != nil || e3 != nil || e4 != nil || e5 != nil || shiftID == 0 || len(decoded) != 24 || storeID != actor.Store.ID || cash < 0 {
 		h.page(c, 400, "Periksa store, tarif, dan uang diterima.")
+		return
+	}
+	if actor.CashierMode() && actor.SessionID > 0 && actor.SelectedShiftID != shiftID {
+		h.page(c, 400, "Pilih shift terlebih dahulu.")
 		return
 	}
 	ctx := c.Request.Context()
@@ -155,7 +185,7 @@ func (h *Handler) Pay(c *gin.Context) {
 	var prior uint64
 	err = tx.QueryRowContext(ctx, "SELECT id FROM parking_transactions WHERE store_id=? AND cashier_id=? AND idempotency_key=?", storeID, actor.User.ID, key).Scan(&prior)
 	if err == nil {
-		c.Redirect(303, fmt.Sprintf("/parking/receipts/%d", prior))
+		c.Redirect(303, fmt.Sprintf("/parking/receipts/%d%s", prior, printSuffix))
 		return
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -163,7 +193,8 @@ func (h *Handler) Pay(c *gin.Context) {
 		return
 	}
 	var lockedShift uint64
-	err = tx.QueryRowContext(ctx, "SELECT id FROM cashier_shifts WHERE id=? AND store_id=? AND cashier_id=? AND status='open' FOR UPDATE", shiftID, storeID, actor.User.ID).Scan(&lockedShift)
+	var lockedOpened time.Time
+	err = tx.QueryRowContext(ctx, "SELECT id,opened_at FROM cashier_shifts WHERE id=? AND store_id=? AND cashier_id=? AND status='open' FOR UPDATE", shiftID, storeID, actor.User.ID).Scan(&lockedShift, &lockedOpened)
 	if errors.Is(err, sql.ErrNoRows) {
 		h.Render.Error(c, 409, "Shift pembayaran sudah ditutup atau berubah. Buka ulang halaman pembayaran.")
 		return
@@ -171,6 +202,16 @@ func (h *Handler) Pay(c *gin.Context) {
 	if err != nil {
 		h.Render.ServerError(c, err)
 		return
+	}
+	if actor.CashierMode() && actor.SessionID > 0 {
+		loc, e := time.LoadLocation(actor.Store.Timezone)
+		if e != nil {
+			loc = time.UTC
+		}
+		if lockedOpened.In(loc).Format("2006-01-02") != time.Now().In(loc).Format("2006-01-02") {
+			h.Render.Error(c, 409, "Tanggal shift sudah berganti. Pilih shift kembali.")
+			return
+		}
 	}
 	var code, name, address, zone, footer, rateName, cashier string
 	var amount int64
@@ -198,13 +239,13 @@ func (h *Handler) Pay(c *gin.Context) {
 		return
 	}
 	number := "PK-" + time.Now().UTC().Format("20060102") + "-" + key
-	result, err := tx.ExecContext(ctx, "INSERT INTO parking_transactions (store_id,cashier_id,parking_rate_id,receipt_number,idempotency_key,amount_rupiah,status,paid_at,store_code_snapshot,store_name_snapshot,store_address_snapshot,store_timezone_snapshot,receipt_footer_snapshot,cashier_name_snapshot,parking_rate_name_snapshot,cash_received,payment_method,shift_id) VALUES (?,?,?,?,?,?,'paid',UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?)", storeID, actor.User.ID, rateID, number, key, amount, code, name, address, zone, footer, cashier, rateName, cash, method, shiftID)
+	result, err := tx.ExecContext(ctx, "INSERT INTO parking_transactions (store_id,cashier_id,parking_rate_id,receipt_number,idempotency_key,amount_rupiah,status,paid_at,store_code_snapshot,store_name_snapshot,store_address_snapshot,store_timezone_snapshot,receipt_footer_snapshot,cashier_name_snapshot,parking_rate_name_snapshot,cash_received,payment_method,shift_id,payment_reference) VALUES (?,?,?,?,?,?,'paid',UTC_TIMESTAMP(6),?,?,?,?,?,?,?,?,?,?,?)", storeID, actor.User.ID, rateID, number, key, amount, code, name, address, zone, footer, cashier, rateName, cash, method, shiftID, reference)
 	if err != nil {
 		var duplicate *mysql.MySQLError
 		if errors.As(err, &duplicate) && duplicate.Number == 1062 {
 			tx.Rollback()
 			if e := h.DB.QueryRowContext(ctx, "SELECT id FROM parking_transactions WHERE store_id=? AND cashier_id=? AND idempotency_key=?", storeID, actor.User.ID, key).Scan(&prior); e == nil {
-				c.Redirect(303, fmt.Sprintf("/parking/receipts/%d", prior))
+				c.Redirect(303, fmt.Sprintf("/parking/receipts/%d%s", prior, printSuffix))
 				return
 			}
 		}
@@ -221,7 +262,7 @@ func (h *Handler) Pay(c *gin.Context) {
 		h.Render.ServerError(c, err)
 		return
 	}
-	if err = access.Audit(ctx, tx, actor.User.ID, storeID, "parking.paid", "parking_transaction", uint64(id), gin.H{"amount": amount, "cash": cash, "method": method, "shift_id": shiftID, "actor_name": cashier, "ip": c.ClientIP(), "device": requestDevice(c)}); err != nil {
+	if err = access.Audit(ctx, tx, actor.User.ID, storeID, "parking.paid", "parking_transaction", uint64(id), gin.H{"amount": amount, "cash": cash, "method": method, "payment_reference": reference, "shift_id": shiftID, "actor_name": cashier, "ip": c.ClientIP(), "device": requestDevice(c)}); err != nil {
 		h.Render.ServerError(c, err)
 		return
 	}
@@ -229,7 +270,7 @@ func (h *Handler) Pay(c *gin.Context) {
 		h.Render.ServerError(c, err)
 		return
 	}
-	c.Redirect(http.StatusSeeOther, fmt.Sprintf("/parking/receipts/%d", id))
+	c.Redirect(http.StatusSeeOther, fmt.Sprintf("/parking/receipts/%d%s", id, printSuffix))
 }
 func (h *Handler) Receipt(c *gin.Context) {
 	actor := response.Identity(c)
@@ -246,7 +287,7 @@ func (h *Handler) Receipt(c *gin.Context) {
 		scope = "id=? AND store_id=?"
 		args = args[:2]
 	}
-	err := h.DB.QueryRowContext(c.Request.Context(), "SELECT id,receipt_number,store_name_snapshot,store_address_snapshot,receipt_footer_snapshot,cashier_name_snapshot,parking_rate_name_snapshot,store_timezone_snapshot,paid_at,amount_rupiah,COALESCE(cash_received,amount_rupiah),payment_method,store_code_snapshot,status,cancellation_reason FROM parking_transactions WHERE "+scope, args...).Scan(&r.ID, &r.Number, &r.Name, &r.Address, &r.Footer, &r.Cashier, &r.Rate, &r.Timezone, &paid, &r.Amount, &r.Cash, &r.Method, &r.StoreCode, &r.Status, &r.Reason)
+	err := h.DB.QueryRowContext(c.Request.Context(), "SELECT id,receipt_number,store_name_snapshot,store_address_snapshot,receipt_footer_snapshot,cashier_name_snapshot,parking_rate_name_snapshot,store_timezone_snapshot,paid_at,amount_rupiah,COALESCE(cash_received,amount_rupiah),payment_method,payment_reference,store_code_snapshot,status,cancellation_reason FROM parking_transactions WHERE "+scope, args...).Scan(&r.ID, &r.Number, &r.Name, &r.Address, &r.Footer, &r.Cashier, &r.Rate, &r.Timezone, &paid, &r.Amount, &r.Cash, &r.Method, &r.Reference, &r.StoreCode, &r.Status, &r.Reason)
 	if errors.Is(err, sql.ErrNoRows) {
 		h.Render.Error(c, 404, "Struk tidak ditemukan.")
 		return
@@ -275,7 +316,7 @@ func (h *Handler) Receipt(c *gin.Context) {
 		h.Render.HTML(c, 200, "receipt-preview", gin.H{"Receipt": r})
 		return
 	}
-	h.Render.HTML(c, 200, "parking-receipt", gin.H{"Title": "Pembayaran Berhasil", "Receipt": r, "NavPath": "/parking/new", "History": history})
+	h.Render.HTML(c, 200, "parking-receipt", gin.H{"Title": "Pembayaran Berhasil", "Receipt": r, "NavPath": "/parking/new", "History": history, "AutoPrint": !history && c.Query("print") == "1" && r.Status == "paid"})
 }
 
 func displayNumber(number, code string, id uint64, paid time.Time) string {

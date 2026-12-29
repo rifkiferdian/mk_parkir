@@ -21,6 +21,10 @@ func (h *Handler) Index(c *gin.Context) {
 		h.Render.Error(c, 400, "Pilih store terlebih dahulu.")
 		return
 	}
+	if actor.CashierMode() && c.Query("history") != "1" {
+		h.Render.HTML(c, 200, "shift-select", gin.H{"Title": "Pilih Shift"})
+		return
+	}
 	page, _ := strconv.Atoi(c.Query("page"))
 	list, err := h.Service.List(c.Request.Context(), actor, page)
 	if err != nil {
@@ -29,21 +33,12 @@ func (h *Handler) Index(c *gin.Context) {
 	}
 	previous, next := "", ""
 	if list.Page > 1 {
-		previous = fmt.Sprintf("/shifts?page=%d", list.Page-1)
+		previous = fmt.Sprintf("/shifts?history=1&page=%d", list.Page-1)
 	}
 	if list.Page < list.Pages {
-		next = fmt.Sprintf("/shifts?page=%d", list.Page+1)
+		next = fmt.Sprintf("/shifts?history=1&page=%d", list.Page+1)
 	}
-	var active *Shift
-	if actor.CashierMode() && list.ActiveID > 0 {
-		current, e := h.Service.Get(c.Request.Context(), actor, list.ActiveID)
-		if e != nil {
-			h.fail(c, e)
-			return
-		}
-		active = &current
-	}
-	h.Render.HTML(c, 200, "shifts", gin.H{"Title": "Shift Kasir", "ActiveShift": active, "List": list, "Required": c.Query("required") == "1", "Previous": previous, "Next": next})
+	h.Render.HTML(c, 200, "shifts", gin.H{"Title": "Shift Kasir", "List": list, "Required": c.Query("required") == "1", "Previous": previous, "Next": next})
 }
 func (h *Handler) Detail(c *gin.Context) { h.detail(c, 200, "") }
 func (h *Handler) detail(c *gin.Context, status int, message string) {
@@ -82,6 +77,19 @@ func requestMetadata(c *gin.Context) map[string]any {
 	return map[string]any{"ip": c.ClientIP(), "device": string(agent), "actor_name": response.Identity(c).User.Name}
 }
 func (h *Handler) Open(c *gin.Context) {
+	if response.Identity(c).CashierMode() {
+		_, err := h.Service.SelectSimple(c.Request.Context(), response.Identity(c), c.PostForm("period"), requestMetadata(c))
+		if err != nil {
+			if errors.Is(err, ErrInput) {
+				h.Render.HTML(c, 400, "shift-select", gin.H{"Title": "Pilih Shift", "Error": err.Error()})
+			} else {
+				h.fail(c, err)
+			}
+			return
+		}
+		c.Redirect(303, "/parking/new")
+		return
+	}
 	amount, err := ParseMoney(c.PostForm("opening_cash"))
 	if err != nil {
 		h.Render.Error(c, 400, err.Error())
@@ -121,6 +129,10 @@ func (h *Handler) Close(c *gin.Context) {
 		} else {
 			h.detail(c, 409, err.Error())
 		}
+		return
+	}
+	if c.PostForm("print_receipt") == "1" {
+		c.Redirect(303, fmt.Sprintf("/shifts/%d/receipt?print=1", id))
 		return
 	}
 	c.Redirect(303, fmt.Sprintf("/shifts/%d?saved=closed", id))

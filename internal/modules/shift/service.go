@@ -128,7 +128,8 @@ func (s *Service) Approve(ctx context.Context, actor *access.Identity, id uint64
 	var status string
 	var owner uint64
 	var cancelled int
-	err = tx.QueryRowContext(ctx, "SELECT status,cashier_id,cancelled_count FROM cashier_shifts WHERE id=? AND store_id=? FOR UPDATE", id, actor.Store.ID).Scan(&status, &owner, &cancelled)
+	var counted sql.NullInt64
+	err = tx.QueryRowContext(ctx, "SELECT status,cashier_id,cancelled_count,counted_cash FROM cashier_shifts WHERE id=? AND store_id=? FOR UPDATE", id, actor.Store.ID).Scan(&status, &owner, &cancelled, &counted)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrNotFound
 	}
@@ -138,7 +139,7 @@ func (s *Service) Approve(ctx context.Context, actor *access.Identity, id uint64
 	if owner == actor.User.ID {
 		return fmt.Errorf("%w: persetujuan harus dilakukan oleh SPV atau admin lain.", ErrInput)
 	}
-	if status != "closed" || cancelled != reviewedCancelled {
+	if status != "closed" || !counted.Valid || cancelled != reviewedCancelled {
 		return ErrConflict
 	}
 	_, err = tx.ExecContext(ctx, "UPDATE cashier_shifts SET status='approved',approved_by=?,approved_at=UTC_TIMESTAMP(6),approval_note=? WHERE id=?", actor.User.ID, note, id)
@@ -158,8 +159,9 @@ func (s *Service) Approve(ctx context.Context, actor *access.Identity, id uint64
 // Caller locks the shift before changing a transaction so cash totals and approval remain consistent.
 func ReconcileCancellation(ctx context.Context, tx *sql.Tx, id uint64, actorID uint64, storeID uint64, reason string) error {
 	var status string
-	var opening, counted int64
-	if err := tx.QueryRowContext(ctx, "SELECT status,opening_cash,COALESCE(counted_cash,0) FROM cashier_shifts WHERE id=?", id).Scan(&status, &opening, &counted); err != nil {
+	var opening int64
+	var counted sql.NullInt64
+	if err := tx.QueryRowContext(ctx, "SELECT status,opening_cash,counted_cash FROM cashier_shifts WHERE id=?", id).Scan(&status, &opening, &counted); err != nil {
 		return err
 	}
 	if status == "open" {
@@ -173,9 +175,13 @@ func ReconcileCancellation(ctx context.Context, tx *sql.Tx, id uint64, actorID u
 	if expected < opening {
 		return errors.New("Total uang melampaui batas nominal.")
 	}
-	_, err = tx.ExecContext(ctx, "UPDATE cashier_shifts SET status='closed',cash_revenue=?,noncash_revenue=?,paid_count=?,cancelled_count=?,expected_cash=?,difference_cash=?,approved_by=NULL,approved_at=NULL,approval_note='' WHERE id=?", totals.Cash, totals.Noncash, totals.Paid, totals.Cancelled, expected, counted-expected, id)
+	difference := int64(0)
+	if counted.Valid {
+		difference = counted.Int64 - expected
+	}
+	_, err = tx.ExecContext(ctx, "UPDATE cashier_shifts SET status='closed',cash_revenue=?,noncash_revenue=?,paid_count=?,cancelled_count=?,expected_cash=?,difference_cash=?,approved_by=NULL,approved_at=NULL,approval_note='' WHERE id=?", totals.Cash, totals.Noncash, totals.Paid, totals.Cancelled, expected, difference, id)
 	if err != nil {
 		return err
 	}
-	return access.Audit(ctx, tx, actorID, storeID, "shift.recalculated", "cashier_shift", id, map[string]any{"previous_status": status, "reason": reason, "expected_cash": expected, "counted_cash": counted, "difference_cash": counted - expected, "message": fmt.Sprintf("Pembatalan transaksi memperbarui shift #%d dan memerlukan pemeriksaan ulang.", id)})
+	return access.Audit(ctx, tx, actorID, storeID, "shift.recalculated", "cashier_shift", id, map[string]any{"previous_status": status, "reason": reason, "expected_cash": expected, "counted_cash": counted, "difference_cash": difference, "message": fmt.Sprintf("Pembatalan transaksi memperbarui shift #%d dan memerlukan pemeriksaan ulang.", id)})
 }
