@@ -77,34 +77,21 @@ func requestMetadata(c *gin.Context) map[string]any {
 	return map[string]any{"ip": c.ClientIP(), "device": string(agent), "actor_name": response.Identity(c).User.Name}
 }
 func (h *Handler) Open(c *gin.Context) {
-	if response.Identity(c).CashierMode() {
-		_, err := h.Service.SelectSimple(c.Request.Context(), response.Identity(c), c.PostForm("period"), requestMetadata(c))
-		if err != nil {
-			if errors.Is(err, ErrInput) {
-				h.Render.HTML(c, 400, "shift-select", gin.H{"Title": "Pilih Shift", "Error": err.Error()})
-			} else {
-				h.fail(c, err)
-			}
-			return
+	actor := response.Identity(c)
+	if !actor.Can("shifts.manage") {
+		h.fail(c, ErrForbidden)
+		return
+	}
+	_, err := h.Service.SelectSimple(c.Request.Context(), actor, c.PostForm("period"), requestMetadata(c))
+	if err != nil {
+		if errors.Is(err, ErrInput) {
+			h.Render.HTML(c, 400, "shift-select", gin.H{"Title": "Pilih Shift", "Error": err.Error()})
+		} else {
+			h.fail(c, err)
 		}
-		c.Redirect(303, "/parking/new")
 		return
 	}
-	amount, err := ParseMoney(c.PostForm("opening_cash"))
-	if err != nil {
-		h.Render.Error(c, 400, err.Error())
-		return
-	}
-	id, err := h.Service.Open(c.Request.Context(), response.Identity(c), amount, requestMetadata(c))
-	if err != nil {
-		h.fail(c, err)
-		return
-	}
-	if response.Identity(c).CashierMode() {
-		c.Redirect(303, "/parking/new")
-		return
-	}
-	c.Redirect(303, fmt.Sprintf("/shifts/%d?saved=opened", id))
+	c.Redirect(303, "/parking/new")
 }
 func (h *Handler) Close(c *gin.Context) {
 	id, err := strconv.ParseUint(c.Param("id"), 10, 64)

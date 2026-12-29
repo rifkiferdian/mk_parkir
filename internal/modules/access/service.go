@@ -27,6 +27,13 @@ type Identity struct {
 }
 
 func (i *Identity) Can(permission string) bool {
+	// Payment entry belongs exclusively to the cashier POS workspace.
+	if permission == "parking.pay" {
+		return i.CashierMode()
+	}
+	if permission == "shifts.manage" {
+		return i.CashierMode() && i.Permissions[permission]
+	}
 	if i.Superadmin || i.Permissions[permission] {
 		return true
 	}
@@ -41,7 +48,7 @@ func (i *Identity) Can(permission string) bool {
 
 // CashierMode follows operational permissions, including custom cashier roles.
 func (i *Identity) CashierMode() bool {
-	if i == nil || i.Superadmin || i.CrossStoreReports || !i.Can("parking.pay") {
+	if i == nil || i.Superadmin || i.CrossStoreReports || !i.Permissions["parking.pay"] {
 		return false
 	}
 	allowed := map[string]bool{"dashboard.view": true, "parking.view": true, "parking.pay": true, "parking.receipt.print": true, "shifts.view": true, "shifts.manage": true}

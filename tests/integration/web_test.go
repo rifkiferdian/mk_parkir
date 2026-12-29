@@ -191,6 +191,15 @@ func TestWebLoginDashboard(t *testing.T) {
 		t.Fatalf("dashboard: %d %s", status, body)
 	}
 	csrf = csrfPattern.FindStringSubmatch(body)[1]
+	if strings.Contains(body, `href="/parking/new"`) {
+		t.Fatal("superadmin still sees payment entry")
+	}
+	if status, _ := get("/parking/new"); status != 403 {
+		t.Fatal("superadmin can open payment entry")
+	}
+	if status, _ := post("/parking/pay", url.Values{"_csrf": {csrf}}); status != 403 {
+		t.Fatal("superadmin can submit payment")
+	}
 	if status, body := get("/reports"); status != 400 || !strings.Contains(body, "Pilih store terlebih dahulu.") {
 		t.Fatalf("report without store: %d %s", status, body)
 	}

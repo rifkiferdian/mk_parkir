@@ -77,6 +77,20 @@ func TestCashierShiftLifecycle(t *testing.T) {
 		t.Fatal("payment page allowed without shift")
 	}
 	// Retain manual reconciliation coverage for existing shifts.
+	actor = supervisor
+	if out := request("GET", "/shifts", nil); out.Code != 200 || strings.Contains(out.Body.String(), `data-open-shift-modal`) {
+		t.Fatal("supervisor still sees shift opening controls")
+	}
+	if out := request("POST", "/shifts", url.Values{"opening_cash": {"999999"}}); out.Code != 403 {
+		t.Fatalf("supervisor opened a shift: %d %s", out.Code, out.Body.String())
+	}
+	if _, err := service.Open(context.Background(), supervisor, 0, nil); !errors.Is(err, shift.ErrForbidden) {
+		t.Fatal("supervisor can open a shift through service")
+	}
+	if err := service.Close(context.Background(), supervisor, 1, 0, "", nil); !errors.Is(err, shift.ErrForbidden) {
+		t.Fatal("supervisor can close a cashier shift")
+	}
+	actor = cashier
 	if _, err := service.Open(context.Background(), cashier, 100000, nil); err != nil {
 		t.Fatalf("opening failed: %v", err)
 	}

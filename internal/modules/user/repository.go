@@ -33,6 +33,11 @@ func editableSQL(actor *access.Identity) string {
 	// Nama berasal dari konstanta aplikasi; akun pengelola tidak boleh mereset
 	// akun dengan kemampuan yang tidak dimilikinya sendiri.
 	for _, name := range []string{"dashboard.view", "parking.view", "parking.pay", "parking.receipt.print", "shifts.view", "shifts.manage"} {
+		// Admins retain authority over assigned cashier permissions even though
+		// payment entry itself is restricted to the POS workspace.
+		if (name == "parking.pay" || name == "shifts.manage") && actor.Permissions[name] {
+			continue
+		}
 		if !actor.Can(name) {
 			query += ` AND NOT EXISTS(SELECT 1 FROM store_users sm JOIN store_user_permissions dp ON dp.store_user_id=sm.id JOIN permissions pp ON pp.id=dp.permission_id WHERE sm.user_id=u.id AND pp.name='` + name + `') AND NOT EXISTS(SELECT 1 FROM store_users sm JOIN store_user_roles rr ON rr.store_user_id=sm.id JOIN role_permissions rp ON rp.role_id=rr.role_id JOIN permissions pp ON pp.id=rp.permission_id WHERE sm.user_id=u.id AND pp.name='` + name + `')`
 		}
