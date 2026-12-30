@@ -4,7 +4,7 @@
 <link rel="icon" type="image/svg+xml" href="/static/images/brand.svg">
 <link rel="stylesheet" href="/static/css/app.css"><link rel="stylesheet" href="/static/vendor/fontawesome/css/all.min.css">
 {{end}}
-{{define "scripts"}}<script src="/static/vendor/sweetalert2/sweetalert2.all.min.js" defer></script><script src="/static/js/app.js" defer></script>{{end}}
+{{define "scripts"}}<script src="/static/vendor/sweetalert2/sweetalert2.all.min.js" defer></script><script src="/static/js/fullscreen.js?v=2" defer></script><script src="/static/js/app.js?v=2" defer></script>{{end}}
 {{define "brand"}}<span class="brand-symbol" aria-hidden="true"><i class="fa-solid fa-square-parking"></i></span><span class="brand-word">{{.AppName}}<span class="brand-dot">.</span></span>{{end}}
 
 {{define "auth-story"}}
@@ -37,6 +37,7 @@
 <header class="topbar">
   <div class="topbar-left"><button class="icon-button mobile-menu" type="button" data-open-sidebar aria-controls="sidebar" aria-expanded="false" aria-label="Buka navigasi"><i class="fa-solid fa-bars"></i></button><span class="breadcrumb">Workspace <i class="fa-solid fa-chevron-right"></i> <strong>{{.Title}}</strong></span></div>
   <div class="topbar-right">
+    {{if .ShowFullscreen}}{{template "fullscreen-button" .}}{{end}}
     {{template "store-switcher" .}}
     <span class="topbar-divider"></span>
     {{template "profile-dropdown" .}}
@@ -59,7 +60,7 @@
 {{define "profile-dropdown"}}<details class="profile-menu"><summary><span class="avatar">{{initials .Identity.User.Name}}</span><span class="profile-copy"><strong>{{.Identity.User.Name}}</strong><small>{{.Identity.Role}}</small></span><i class="fa-solid fa-chevron-down"></i></summary><div class="profile-dropdown"><p>Masuk sebagai <strong>{{.Identity.User.Username}}</strong></p><form method="post" action="/logout" data-logout><input type="hidden" name="_csrf" value="{{.CSRF}}"><button type="submit"><i class="fa-solid fa-arrow-right-from-bracket"></i> Keluar aplikasi</button></form></div></details>{{end}}
 {{define "cashier-header"}}
 <header class="topbar cashier-header">
-  <div class="cashier-header-main"><a class="brand" href="{{.HomePath}}">{{template "brand" .}}</a><nav class="cashier-navigation" aria-label="Menu kasir">{{range .Menus}}<a href="{{.Path}}" class="{{if eq $.NavPath .Path}}active{{end}}" {{if eq $.NavPath .Path}}aria-current="page"{{end}}><i class="fa-solid {{.Icon}}" aria-hidden="true"></i><span>{{.Label}}</span></a>{{end}}</nav></div>
+  <div class="cashier-header-main"><a class="brand" href="{{.HomePath}}">{{template "brand" .}}</a><nav class="cashier-navigation" aria-label="Menu kasir">{{range .Menus}}<a href="{{.Path}}" class="{{if eq $.NavPath .Path}}active{{end}}" {{if eq $.NavPath .Path}}aria-current="page"{{end}}><i class="fa-solid {{.Icon}}" aria-hidden="true"></i><span>{{.Label}}</span></a>{{end}}</nav>{{if .ShowFullscreen}}{{template "fullscreen-button" .}}{{end}}</div>
   <div class="cashier-header-account">{{template "store-switcher" .}}{{template "profile-dropdown" .}}</div>
 </header>
 {{end}}
@@ -70,3 +71,5 @@
   <div class="rate-actions"><button type="button" class="button button-subtle" data-close-history-receipt>Tutup</button><button type="button" class="button button-primary" data-print-history-receipt disabled><i class="fa-solid fa-print" aria-hidden="true"></i> Cetak struk <kbd>F8</kbd></button></div>
 </dialog>
 {{end}}{{end}}
+
+{{define "fullscreen-button"}}<button type="button" class="icon-button pos-fullscreen-button" data-pos-fullscreen aria-keyshortcuts="F11" aria-label="Masuk layar penuh" aria-pressed="false" title="Masuk layar penuh / F11"><i class="fa-solid fa-expand" aria-hidden="true"></i><span data-fullscreen-label>Layar penuh</span><kbd>F11</kbd></button>{{end}}

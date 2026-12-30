@@ -194,7 +194,7 @@ func (s *Service) Events(ctx context.Context, actor *access.Identity, id uint64)
 			event.Note = details.Reason
 		}
 		event.Time = at.In(loc).Format("02/01/2006 15:04:05")
-		labels := map[string]string{"shift.opened": "Buka shift", "shift.closed": "Tutup shift", "shift.ended": "Periode shift selesai", "shift.approved": "Persetujuan", "shift.recalculated": "Hitung ulang setelah pembatalan"}
+		labels := map[string]string{"shift.opened": "Buka shift", "shift.closed": "Tutup shift", "shift.ended": "Periode shift selesai", "shift.resumed": "Lanjutkan shift", "shift.approved": "Persetujuan", "shift.recalculated": "Hitung ulang setelah pembatalan"}
 		if label, ok := labels[event.Action]; ok {
 			event.Action = label
 		}

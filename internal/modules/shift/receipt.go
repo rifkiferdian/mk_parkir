@@ -31,8 +31,12 @@ func (h *Handler) ClosingReceipt(c *gin.Context) {
 		h.Render.Error(c, 409, "Tutup shift dan isi uang riil terlebih dahulu untuk mencetak bukti.")
 		return
 	}
+	differenceAmount := current.Difference
+	if differenceAmount < 0 {
+		differenceAmount = -differenceAmount
+	}
 	h.Render.HTML(c, 200, "shift-closing-receipt", gin.H{
 		"Title": "Bukti Tutup Shift", "NavPath": "/shifts", "Shift": current,
-		"TotalRevenue": current.Cash + current.Noncash, "AutoPrint": c.Query("print") == "1",
+		"TotalRevenue": current.Cash + current.Noncash, "DifferenceAmount": differenceAmount, "AutoPrint": c.Query("print") == "1",
 	})
 }

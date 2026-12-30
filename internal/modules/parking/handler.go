@@ -70,15 +70,9 @@ func (h *Handler) page(c *gin.Context, status int, message string) {
 		h.Render.ServerError(c, err)
 		return
 	}
-	if actor.CashierMode() && actor.SessionID > 0 {
-		loc, e := time.LoadLocation(actor.Store.Timezone)
-		if e != nil {
-			loc = time.UTC
-		}
-		if actor.SelectedShiftID != shiftID || shiftPeriod == "" || shiftOpened.In(loc).Format("2006-01-02") != time.Now().In(loc).Format("2006-01-02") {
-			c.Redirect(303, "/shifts?required=1")
-			return
-		}
+	if actor.CashierMode() && actor.SessionID > 0 && actor.SelectedShiftID != shiftID {
+		c.Redirect(303, "/shifts?required=1")
+		return
 	}
 	rows, err := h.DB.QueryContext(c.Request.Context(), "SELECT id,name,icon,amount_rupiah FROM parking_rates WHERE store_id=? AND is_active=1 ORDER BY CASE WHEN LOWER(TRIM(name))='motor' OR icon='fa-motorcycle' THEN 0 ELSE 1 END,name,id", actor.Store.ID)
 	if err != nil {
@@ -131,7 +125,7 @@ func (h *Handler) page(c *gin.Context, status int, message string) {
 	if actor.CashierMode() {
 		title = "POS Parkir"
 	}
-	h.Render.HTML(c, status, "parking-payment", gin.H{"Title": title, "Recent": recent, "ShiftStarted": shiftStarted, "ShiftLabel": shift.PeriodLabel(shiftPeriod), "ShiftSales": shiftSales, "ShiftTransactions": shiftTransactions, "Rates": rates, "Key": key, "ShiftID": shiftID, "Error": message, "PaymentMethod": c.PostForm("payment_method"), "PaymentReference": c.PostForm("payment_reference")})
+	h.Render.HTML(c, status, "parking-payment", gin.H{"Title": title, "ShowFullscreen": true, "Recent": recent, "ShiftStarted": shiftStarted, "ShiftLabel": shift.PeriodLabel(shiftPeriod), "ShiftSales": shiftSales, "ShiftTransactions": shiftTransactions, "Rates": rates, "Key": key, "ShiftID": shiftID, "Error": message, "PaymentMethod": c.PostForm("payment_method"), "PaymentReference": c.PostForm("payment_reference")})
 }
 func (h *Handler) Pay(c *gin.Context) {
 	printSuffix := ""
@@ -193,8 +187,7 @@ func (h *Handler) Pay(c *gin.Context) {
 		return
 	}
 	var lockedShift uint64
-	var lockedOpened time.Time
-	err = tx.QueryRowContext(ctx, "SELECT id,opened_at FROM cashier_shifts WHERE id=? AND store_id=? AND cashier_id=? AND status='open' FOR UPDATE", shiftID, storeID, actor.User.ID).Scan(&lockedShift, &lockedOpened)
+	err = tx.QueryRowContext(ctx, "SELECT id FROM cashier_shifts WHERE id=? AND store_id=? AND cashier_id=? AND status='open' FOR UPDATE", shiftID, storeID, actor.User.ID).Scan(&lockedShift)
 	if errors.Is(err, sql.ErrNoRows) {
 		h.Render.Error(c, 409, "Shift pembayaran sudah ditutup atau berubah. Buka ulang halaman pembayaran.")
 		return
@@ -202,16 +195,6 @@ func (h *Handler) Pay(c *gin.Context) {
 	if err != nil {
 		h.Render.ServerError(c, err)
 		return
-	}
-	if actor.CashierMode() && actor.SessionID > 0 {
-		loc, e := time.LoadLocation(actor.Store.Timezone)
-		if e != nil {
-			loc = time.UTC
-		}
-		if lockedOpened.In(loc).Format("2006-01-02") != time.Now().In(loc).Format("2006-01-02") {
-			h.Render.Error(c, 409, "Tanggal shift sudah berganti. Pilih shift kembali.")
-			return
-		}
 	}
 	var code, name, address, zone, footer, rateName, cashier string
 	var amount int64

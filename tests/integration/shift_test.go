@@ -145,7 +145,7 @@ func TestCashierShiftLifecycle(t *testing.T) {
 	if receipt.Code != 200 {
 		t.Fatalf("closing receipt failed: %d %s", receipt.Code, receipt.Body.String())
 	}
-	for _, text := range []string{"BUKTI TUTUP SHIFT", "Uang riil", "Rp 101.000", "Rp 2.000", "Rp 3.000", "Rp 5.000", "Rp -1.000", "data-auto-print"} {
+	for _, text := range []string{"BUKTI TUTUP SHIFT", "PENDAPATAN PARKIR", "PEMERIKSAAN UANG TUNAI", "Tunai yang dihitung", "SELISIH KURANG", "Rp 101.000", "Rp 2.000", "Rp 3.000", "Rp 5.000", "Rp 1.000", "data-auto-print"} {
 		if !strings.Contains(receipt.Body.String(), text) {
 			t.Fatalf("closing receipt missing %q", text)
 		}

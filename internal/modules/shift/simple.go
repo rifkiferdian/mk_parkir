@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"time"
 
 	"mk_parkir_v2/internal/modules/access"
 )
@@ -21,8 +20,8 @@ func PeriodLabel(period string) string {
 	}
 }
 
-// SelectSimple resumes today's selected period or ends the previous period
-// without inventing a physical cash count.
+// SelectSimple opens a new shift only after the previous shift is closed.
+// Repeated submissions of the same period reuse the existing shift.
 func (s *Service) SelectSimple(ctx context.Context, actor *access.Identity, period string, metadata map[string]any) (uint64, error) {
 	if actor.Store == nil || !actor.CashierMode() || !actor.Can("shifts.manage") {
 		return 0, ErrForbidden
@@ -49,29 +48,12 @@ func (s *Service) SelectSimple(ctx context.Context, actor *access.Identity, peri
 	}
 	var id uint64
 	var currentPeriod string
-	var opened time.Time
-	err = tx.QueryRowContext(ctx, "SELECT id,shift_period,opened_at FROM cashier_shifts WHERE store_id=? AND cashier_id=? AND status='open' FOR UPDATE", store, actor.User.ID).Scan(&id, &currentPeriod, &opened)
+	err = tx.QueryRowContext(ctx, "SELECT id,shift_period FROM cashier_shifts WHERE store_id=? AND cashier_id=? AND status='open' FOR UPDATE", store, actor.User.ID).Scan(&id, &currentPeriod)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return 0, err
 	}
-	loc, e := time.LoadLocation(actor.Store.Timezone)
-	if e != nil {
-		loc = time.UTC
-	}
-	sameDay := opened.In(loc).Format("2006-01-02") == time.Now().In(loc).Format("2006-01-02")
-	if id != 0 && (currentPeriod != period || !sameDay) {
-		totals, e := TotalsFor(ctx, tx, id)
-		if e != nil {
-			return 0, e
-		}
-		_, err = tx.ExecContext(ctx, "UPDATE cashier_shifts SET status='closed',cash_revenue=?,noncash_revenue=?,paid_count=?,cancelled_count=?,expected_cash=opening_cash+?,closed_at=UTC_TIMESTAMP(6),closing_note=? WHERE id=?", totals.Cash, totals.Noncash, totals.Paid, totals.Cancelled, totals.Cash, "Periode diakhiri otomatis saat memilih shift baru; uang fisik tidak dihitung.", id)
-		if err != nil {
-			return 0, err
-		}
-		if err = access.Audit(ctx, tx, actor.User.ID, store, "shift.ended", "cashier_shift", id, map[string]any{"automatic": true, "physical_cash_counted": false, "actor_name": actor.User.Name}); err != nil {
-			return 0, err
-		}
-		id = 0
+	if id != 0 && currentPeriod != period {
+		return 0, fmt.Errorf("%w: masih ada shift berjalan. Lanjutkan atau tutup shift tersebut sebelum membuka shift baru.", ErrConflict)
 	}
 	if id == 0 {
 		result, e := tx.ExecContext(ctx, "INSERT INTO cashier_shifts(store_id,cashier_id,cashier_name,opening_cash,expected_cash,shift_period) VALUES(?,?,?,0,0,?)", store, actor.User.ID, name, period)

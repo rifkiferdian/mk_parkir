@@ -22,7 +22,7 @@ func (h *Handler) Index(c *gin.Context) {
 		return
 	}
 	if actor.CashierMode() && c.Query("history") != "1" {
-		h.Render.HTML(c, 200, "shift-select", gin.H{"Title": "Pilih Shift"})
+		h.selection(c, 200, "")
 		return
 	}
 	page, _ := strconv.Atoi(c.Query("page"))
@@ -85,7 +85,9 @@ func (h *Handler) Open(c *gin.Context) {
 	_, err := h.Service.SelectSimple(c.Request.Context(), actor, c.PostForm("period"), requestMetadata(c))
 	if err != nil {
 		if errors.Is(err, ErrInput) {
-			h.Render.HTML(c, 400, "shift-select", gin.H{"Title": "Pilih Shift", "Error": err.Error()})
+			h.selection(c, 400, err.Error())
+		} else if errors.Is(err, ErrConflict) {
+			h.selection(c, 409, err.Error())
 		} else {
 			h.fail(c, err)
 		}

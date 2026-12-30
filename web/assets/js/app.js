@@ -69,6 +69,19 @@ if (storePicker) {
   });
 }
 
+document.querySelectorAll('.profile-menu').forEach((menu) => {
+  document.addEventListener('click', (event) => {
+    if (menu.open && !menu.contains(event.target)) menu.open = false;
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || !menu.open ||
+        document.querySelector('dialog[open]') || window.Swal?.isVisible()) return;
+    event.preventDefault();
+    menu.open = false;
+    menu.querySelector('summary')?.focus();
+  }, { capture: true });
+});
+
 document.querySelector('[data-logout]')?.addEventListener('submit', async (event) => {
   if (!window.Swal) return;
   event.preventDefault();
@@ -756,6 +769,7 @@ if (posViewAll) {
 // Keep unused function keys from opening browser actions in the cashier workspace.
 if (document.body.classList.contains('cashier-app')) {
   document.addEventListener('keydown', (event) => {
+    if (event.key === 'F11') return; // Preserve the browser's fullscreen shortcut on every page.
     if (!/^F([1-9]|1[0-2])$/.test(event.key) || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
     const paymentShortcut = (event.key === 'F1' || event.key === 'F2' || event.key === 'F3' || event.key === 'F4') && document.querySelector('[data-parking-payment]');
     const historyShortcut = event.key === 'F9' && document.querySelector('[data-pos-view-all]');
@@ -834,3 +848,4 @@ if (shiftSelectionForm) {
     shiftSelectionForm.querySelectorAll('button[type="submit"]').forEach((button) => { button.disabled = false; button.removeAttribute('aria-busy'); });
   });
 }
+

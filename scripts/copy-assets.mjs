@@ -16,6 +16,7 @@ for (const dir of [
 
 for (const [source, destination] of [
   ['web/assets/js/app.js', 'web/static/js/app.js'],
+  ['web/assets/js/fullscreen.js', 'web/static/js/fullscreen.js'],
   ['node_modules/sweetalert2/dist/sweetalert2.all.min.js', 'web/static/vendor/sweetalert2/sweetalert2.all.min.js'],
   ['node_modules/sweetalert2/LICENSE', 'web/static/vendor/sweetalert2/LICENSE'],
   ['node_modules/@fortawesome/fontawesome-free/css/all.min.css', 'web/static/vendor/fontawesome/css/all.min.css'],

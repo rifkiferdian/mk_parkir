@@ -201,6 +201,10 @@ func TestCashierWorkspaceAndOwnTransactions(t *testing.T) {
 	if status != 404 {
 		t.Fatal("previous store receipt accessible after switch")
 	}
+	status, _, _ = request("POST", "/shifts/1/resume", url.Values{"_csrf": {csrf}})
+	if status != 404 {
+		t.Fatal("previous store shift can be resumed after switching store")
+	}
 	// A separate SPV session retains the administrative view and store-wide history.
 	jar, _ = cookiejar.New(nil)
 	client.Jar = jar
@@ -233,6 +237,48 @@ func TestCashierWorkspaceAndOwnTransactions(t *testing.T) {
 	}
 	_, _, body = request("GET", "/shifts", nil)
 	csrf = string(csrfPattern.FindSubmatch(body)[1])
+	// Resuming after logout and across midnight preserves the original shift.
+	previousStart := time.Now().UTC().Add(-24 * time.Hour).Truncate(time.Microsecond)
+	exec("UPDATE cashier_shifts SET opened_at=? WHERE id=1", previousStart)
+	status, _, body = request("GET", "/shifts", nil)
+	if status != 200 || !bytes.Contains(body, []byte("Lanjutkan shift")) || !bytes.Contains(body, []byte("/shifts/1/resume")) {
+		t.Fatal("active shift resume option missing")
+	}
+	csrf = string(csrfPattern.FindSubmatch(body)[1])
+	var shiftsBefore, shiftsAfter int
+	if err := db.QueryRow("SELECT COUNT(*) FROM cashier_shifts").Scan(&shiftsBefore); err != nil {
+		t.Fatal(err)
+	}
+	status, header, _ = request("POST", "/shifts/1/resume", url.Values{"_csrf": {csrf}})
+	if status != 303 || header.Get("Location") != "/parking/new" {
+		t.Fatal("resume did not open POS")
+	}
+	status, _, body = request("GET", "/parking/new", nil)
+	if status != 200 || !bytes.Contains(body, []byte("Shift Pagi aktif")) {
+		t.Fatalf("previous-day resumed shift blocked POS: %d %s", status, body)
+	}
+	status, _, _ = request("POST", "/shifts/1/resume", url.Values{"_csrf": {csrf}})
+	if status != 303 {
+		t.Fatal("repeated resume failed")
+	}
+	var resumedStart time.Time
+	var resumedStatus string
+	if err := db.QueryRow("SELECT COUNT(*) FROM cashier_shifts").Scan(&shiftsAfter); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.QueryRow("SELECT opened_at,status FROM cashier_shifts WHERE id=1").Scan(&resumedStart, &resumedStatus); err != nil || shiftsBefore != shiftsAfter || !resumedStart.Equal(previousStart) || resumedStatus != "open" {
+		t.Fatal("resume changed or duplicated the original shift", err)
+	}
+	status, _, _ = request("POST", "/shifts/2/resume", url.Values{"_csrf": {csrf}})
+	if status != 409 {
+		t.Fatal("closed shift resumed")
+	}
+	status, _, _ = request("POST", "/shifts/999999/resume", url.Values{"_csrf": {csrf}})
+	if status != 404 {
+		t.Fatal("missing shift resumed")
+	}
+	// Restore fixture date for the separate new-period selection checks.
+	exec("UPDATE cashier_shifts SET opened_at=UTC_TIMESTAMP(6) WHERE id=1")
 	status, _, _ = request("POST", "/shifts", url.Values{"_csrf": {csrf}, "period": {"malam"}})
 	if status != 400 {
 		t.Fatal("unknown shift period accepted")
@@ -245,22 +291,38 @@ func TestCashierWorkspaceAndOwnTransactions(t *testing.T) {
 	if err := db.QueryRow("SELECT id FROM cashier_shifts WHERE cashier_id=1 AND store_id=1 AND status='open'").Scan(&activeID); err != nil || activeID != 1 {
 		t.Fatal("same period created a duplicate shift", err)
 	}
+	status, _, body = request("GET", "/shifts", nil)
+	if status != 200 || bytes.Contains(body, []byte("shift-period-card")) || !bytes.Contains(body, []byte("Detail / tutup shift")) || !bytes.Contains(body, []byte("Lanjutkan shift")) || !bytes.Contains(body, []byte("F6")) {
+		t.Fatal("active shift page still offers a new period or lacks active actions")
+	}
+	status, _, body = request("POST", "/shifts", url.Values{"_csrf": {csrf}, "period": {"siang"}})
+	if status != 409 || bytes.Contains(body, []byte("shift-period-card")) {
+		t.Fatal("new period accepted while an earlier shift is open")
+	}
+	var oldStatus string
+	var counted *int64
+	if err := db.QueryRow("SELECT status,counted_cash FROM cashier_shifts WHERE id=1").Scan(&oldStatus, &counted); err != nil || oldStatus != "open" || counted != nil {
+		t.Fatal("rejected new period changed the active shift", err)
+	}
+	var realCash int64
+	if err := db.QueryRow("SELECT COALESCE(SUM(amount_rupiah),0) FROM parking_transactions WHERE shift_id=1 AND status='paid' AND payment_method='cash'").Scan(&realCash); err != nil {
+		t.Fatal(err)
+	}
+	status, _, _ = request("POST", "/shifts/1/close", url.Values{"_csrf": {csrf}, "counted_cash": {fmt.Sprint(realCash)}})
+	if status != 303 {
+		t.Fatal("closing active shift failed")
+	}
+	status, _, body = request("GET", "/shifts", nil)
+	if status != 200 || bytes.Count(body, []byte("shift-period-card")) != 2 || bytes.Contains(body, []byte("Lanjutkan shift")) {
+		t.Fatal("period choices did not return after closure")
+	}
 	status, _, _ = request("POST", "/shifts", url.Values{"_csrf": {csrf}, "period": {"siang"}, "opening_cash": {"999999"}})
 	if status != 303 {
-		t.Fatal("afternoon selection failed")
+		t.Fatal("afternoon selection failed after morning closure")
 	}
 	status, _, body = request("GET", "/parking/new", nil)
 	if status != 200 || !bytes.Contains(body, []byte("Shift Siang aktif")) || !bytes.Contains(body, []byte("RECENT-12")) {
 		t.Fatalf("afternoon POS failed: %d %s", status, body)
-	}
-	var oldStatus string
-	var counted *int64
-	if err := db.QueryRow("SELECT status,counted_cash FROM cashier_shifts WHERE id=1").Scan(&oldStatus, &counted); err != nil || oldStatus != "closed" || counted != nil {
-		t.Fatal("automatic period end fabricated a cash count", err)
-	}
-	status, _, _ = request("GET", "/shifts/1/receipt", nil)
-	if status != 409 {
-		t.Fatal("automatically ended shift printed fabricated physical cash")
 	}
 	if err := db.QueryRow("SELECT opening_cash,shift_period FROM cashier_shifts WHERE cashier_id=1 AND store_id=1 AND status='open'").Scan(&opening, &period); err != nil || opening != 0 || period != "siang" {
 		t.Fatal("afternoon shift used client supplied opening balance", err)
